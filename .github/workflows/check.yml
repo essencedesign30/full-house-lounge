@@ -1,0 +1,39 @@
+name: Check Full House
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: fhl_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 4s --health-retries 10
+    env:
+      FHL_TEST_DATABASE_URL: postgresql://postgres:local_ci_only@127.0.0.1:5432/fhl_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:demo
+      - run: npm run build
+      - run: docker build -t fhl:ci .
+      - name: Smoke test container on disposable PostgreSQL
+        run: |
+          set -eu
+          docker run -d --name fhl-ci --network host -e DATABASE_URL="$FHL_TEST_DATABASE_URL" -e TELEGRAM_BOT_TOKEN=test-only -e SESSION_SECRET="$(openssl rand -hex 32)" -e FHL_PUBLIC_ORIGIN=https://fhl.example fhl:ci
+          trap 'docker logs fhl-ci' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 2 -H 'Host: fhl.example' http://127.0.0.1:8787/api/health | grep telegram
+          curl -fsS -H 'Host: fhl.example' http://127.0.0.1:8787/ | grep telegram-web-app
+      - run: npm run test:stack

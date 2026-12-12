@@ -1,0 +1,167 @@
+import test,{type TestContext} from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createSqliteStore } from '../src/server/sqlite.ts';
+import { createAuth } from '../src/server/auth.ts';
+import { api } from '../src/server/api.ts';
+import { type Store } from '../src/server/store.ts';
+import { tournamentStats } from '../src/core/club.ts';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const pgURL=process.env.FHL_TEST_DATABASE_URL;
+async function setup(t:TestContext,pg:boolean){
+ let db:Store;
+ if(pg&&pgURL){
+  const {pgSandbox}=await import('./pg-sandbox.ts');
+  const fixture=await pgSandbox();
+  db=fixture.db;
+  t.after(async()=>{try{await db.close();}finally{await fixture.cleanup();}});
+ }else{
+  db=createSqliteStore(':memory:');t.after(()=>db.close());
+ }
+ const user=(id:string)=>async(path='',body?:unknown,expected=200)=>{
+  // Identity is supplied by the auth boundary, never by the client payload.
+  const auth={...createAuth({mode:'dev'}),identify:()=>id};
+  const r=await api(db,body?'POST':'GET','/api/club'+path,body,auth);
+  assert.equal(r.status,expected,JSON.stringify(r.body).slice(0,200));
+  return r.body as any;
+ };
+ return {db,user,staff:async(id='tg:100',role='manager')=>{
+   await db.ensureUser(id);await db.club(q=>q('UPDATE users SET role=? WHERE id=?',role,id));return user(id);
+ }};
+}
+const draft=()=>({id:randomUUID(),action:'create',templateId:'turbo',capacity:1,startsAt:new Date(Date.now()+900000).toISOString()});
+const sample={place:1,knockouts:0,reentries:1,extraChips:5000,points:9.75};
+for(const pg of pgURL?[false,true]:[false]){
+ const tag=pg?'PostgreSQL':'SQLite';
+ test(tag+' cover selection only changes the artwork and survives edit and copy',async t=>{
+  const {staff,user}=await setup(t,pg);
+  const manager=await staff(),event=draft();
+  const cover=(data:any,id:string)=>data.events.find((e:any)=>e.id===id).rules;
+  await manager('/manage/event',{...event,coverId:'unknown'},400);
+  await manager('/manage/event',{...event,templateId:'intro',coverId:'classic'},400);
+  const original=cover(await manager('/manage/event',{...event,coverId:'mystery-bounty'}),event.id);
+  assert.equal(original.coverId,'mystery-bounty');
+  assert.equal(original.name,'Турбо');
+  await manager('/manage/event',{...event,action:'edit',coverId:'ghost-seat',revision:1});
+  const copy={...draft(),action:'copy',sourceId:event.id,revision:2};
+  await manager('/manage/event',copy);
+  const player=await user('tg:105')();
+  for(const id of [event.id,copy.id])assert.deepEqual(cover(player,id),{...original,coverId:'ghost-seat'});
+ });
+ test(tag+' standings use completed tournaments, shared places and separate demo accounts',async t=>{
+  const {db,user}=await setup(t,pg);
+  assert.deepEqual((await user('local-demo')()).standing,{rank:1,players:3,points:165});
+  assert.deepEqual((await user('tg:101')()).standing,{rank:null,players:0,points:null});
+  await db.club(async q=>{
+   await q("UPDATE pilot_results SET points100=5000");
+  });
+  assert.deepEqual((await user('pilot:vera')()).standing,{rank:1,players:3,points:100});
+  await db.club(async q=>{
+   await q("UPDATE pilot_results SET points100=0 WHERE registration_id IN (SELECT id FROM pilot_registrations WHERE player_id='local-demo')");
+  });
+  assert.deepEqual((await user('local-demo')()).standing,{rank:3,players:3,points:0});
+  await db.club(async q=>{
+   await q("UPDATE pilot_results SET points100=NULL WHERE registration_id IN (SELECT id FROM pilot_registrations WHERE player_id='local-demo')");
+  });
+  assert.deepEqual((await user('local-demo')()).standing,{rank:null,players:2,points:null});
+  await db.club(async q=>{await q('UPDATE pilot_events SET finished_at=NULL');});
+  assert.deepEqual((await user('pilot:vera')()).standing,{rank:null,players:0,points:null});
+ });
+ test(tag+' role checks, template snapshots, editing, copy without roster and audit',async t=>{
+  const {db,user,staff}=await setup(t,pg),player=user('tg:101'),manager=await staff(),event=draft();
+  await player('/manage',undefined,403);
+  for(const path of ['event','booking','finish','result'])await player('/manage/'+path,{...event,role:'owner',userId:'tg:100'},403);
+  for(const role of ['owner','administrator'])assert.equal((await (await staff('tg:8'+role.length,role))('/manage')).manage,true);
+  await manager('/manage/event',{...event,capacity:0},400);
+  await manager('/manage/event',{...event,startsAt:'invalid'},400);
+  await manager('/manage/event',event);await manager('/manage/event',event,409);
+  await player('/booking',{eventId:event.id,eventRevision:1,revision:0,action:'register',userId:'tg:102'});
+  const data=await player(),mine=data.events.find((e:any)=>e.id===event.id);
+  assert.equal(mine.mine.status,'pending');assert.equal(mine.available,0);
+  assert(!('players' in mine));assert(!('audit' in data));assert(!('templates' in data));assert(!JSON.stringify(data).includes('tg:'));
+  await user('tg:102')('/booking',{eventId:event.id,action:'cancel',id:mine.mine.id,revision:1},404);
+  await player('/booking',{eventId:event.id,action:'confirm',revision:1},403);
+  const edit={...event,action:'edit',capacity:12,revision:1};
+  await manager('/manage/event',edit);await manager('/manage/event',edit,409);
+  const copy={...draft(),action:'copy',sourceId:event.id,templateId:'intro',revision:2};
+  const result=await manager('/manage/event',copy),cloned=result.events.find((e:any)=>e.id===copy.id);
+  assert.equal(cloned.rules.id,'turbo');assert.equal(cloned.players.length,0);assert.equal(result.audit.length,3);
+  assert.equal((await db.club(q=>q('SELECT * FROM pilot_audit WHERE action=?','edit')))[0].actor_id,'tg:100');
+  await db.club(q=>q("UPDATE users SET role='player' WHERE id=?",'tg:100'));
+  await manager('/manage',undefined,403);
+ });
+ test(tag+' simultaneous last seat, cancellation, stale changes, attendance and capacity floor',async t=>{
+  const {user,staff}=await setup(t,pg),manager=await staff(),event=draft();await manager('/manage/event',event);
+  const book={eventId:event.id,revision:0,action:'register',eventRevision:1};
+  const players=[user('tg:101'),user('tg:102')];
+  const outcomes=await Promise.all(players.map(async p=>{try{await p('/booking',book);return true;}catch(err:any){if(err.actual===409&&err.message.includes('мест'))return false;throw err;}}));
+  assert.equal(outcomes.filter(Boolean).length,1);
+  const win=players[outcomes.indexOf(true)],other=players[outcomes.indexOf(false)];
+  await win('/booking',book,409);await win('/booking',{...book,action:'cancel',revision:1});
+  await other('/booking',book);await manager('/manage/event',{...event,action:'edit',capacity:2,revision:1});
+  await win('/booking',{...book,revision:2},409);await win('/booking',{...book,revision:2,eventRevision:2});
+  await manager('/manage/event',{...event,action:'edit',capacity:1,revision:2},409);
+  const r=(await other()).events.find((e:any)=>e.id===event.id).mine;
+  const change=(action:string,revision:number,status=200)=>manager('/manage/booking',{eventId:event.id,id:r.id,revision,action},status);
+  await change('attend',1,409);await change('confirm',1);await change('confirm',1,409);await change('attend',2);
+  await change('cancel',3,409);await change('undo',3);await change('cancel',4);
+  assert.equal((await other()).events.find((e:any)=>e.id===event.id).mine.status,'cancelled');
+  await manager('/manage/finish',{eventId:event.id,revision:2,attended:1,reserved:1},409);
+ });
+ test(tag+' finish freezes attendance, individual results are event-specific, editable and private',async t=>{
+  const {db,user,staff}=await setup(t,pg),manager=await staff(),me=user('local-demo');
+  const list=(await me()).events,finished=list.filter((e:any)=>e.finishedAt),live=list.find((e:any)=>e.started&&!e.finishedAt);
+  assert.deepEqual(finished.map((e:any)=>e.mine.stats.points),[65,100]);
+  const finish={eventId:live.id,revision:1,attended:3,reserved:3};
+  const save={eventId:live.id,id:live.mine.id,revision:1,stats:sample};
+  await manager('/manage/result',save,409);
+  await manager('/manage/finish',{...finish,attended:2},409);
+  await manager('/manage/finish',finish);await manager('/manage/finish',finish,409);
+  await manager('/manage/booking',{...save,action:'undo'},409);
+  await manager('/manage/result',{...save,id:finished[0].mine.id},404);
+  await manager('/manage/result',{...save,stats:{...sample,place:4}},400);
+  const data=await manager('/manage/result',save);
+  await manager('/manage/result',save,409);
+  const other=data.events.find((e:any)=>e.id===live.id).players.find((r:any)=>r.id!==live.mine.id);
+  await manager('/manage/result',{...save,id:other.id},409);
+  await manager('/manage/result',{...save,revision:2,stats:{...sample,knockouts:null,points:0}});
+  const updated=(await me()).events;
+  assert.deepEqual(updated.filter((e:any)=>e.finishedAt).map((e:any)=>e.mine.stats.points),[65,100,0]);
+  assert.equal(updated.find((e:any)=>e.id===live.id).mine.stats.knockouts,null);
+  assert.equal((await user('tg:777')()).events.find((e:any)=>e.id===live.id).mine,null);
+  const audit=await db.club(q=>q("SELECT * FROM pilot_audit WHERE action='correct'"));
+  assert.equal(JSON.parse(String(audit[0].before_json)).points,9.75);
+  assert.equal(JSON.parse(String(audit[0].after_json)).points,0);
+ });
+}
+test('result validation preserves missing fields and zero, guards malformed values',()=>{
+ assert.equal(tournamentStats(sample,3).points100,975);
+ for(const [k,v] of [['place',0],['reentries',-1],['points',1.001],['points',NaN],['extraChips','foo'],['knockouts',0.5]] as const)
+  assert.throws(()=>tournamentStats({...sample,[k]:v},3));
+ assert.throws(()=>tournamentStats({place:null,knockouts:null,extraChips:null,reentries:null,points:null},3));
+});
+test('existing SQLite reopens without duplicating participants or dropping results',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'fhl-club-')),file=join(folder,'pilot.sqlite');
+ try{
+  for(let i=0;i<2;i++){
+   const db=createSqliteStore(file);
+   try{
+    assert.equal((await db.club(q=>q('SELECT * FROM pilot_results'))).length,6);
+    if(!i)await db.club(q=>q('UPDATE pilot_results SET points100=11000'));
+    else assert.equal((await db.club(q=>q('SELECT points100 FROM pilot_results')))[0].points100,11000);
+   }finally{await db.close();}
+  }
+ }finally{await rm(folder,{recursive:true,force:true});}
+});
+
+import { countdownParts } from '../web/tournament.js';
+test('Countdown keeps whole hours across dates, rounds up and never goes negative',()=>{
+ const now=100000;
+ assert.deepEqual(countdownParts(now+105*3600000+63000,now),['105','01','03']);
+ assert.deepEqual(countdownParts(now+1,now),['00','00','01']);
+ assert.deepEqual(countdownParts(now,now),['00','00','00']);
+ assert.deepEqual(countdownParts(now-1000,now),['00','00','00']);
+});

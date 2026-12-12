@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!web/
+!web/**
+!src/
+!src/**
+**/.env*
+**/*.key
+**/*.pem

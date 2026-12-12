@@ -1,0 +1,37 @@
+{
+  "name": "full-house-lounge",
+  "private": true,
+  "version": "0.4.5",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/server/start.ts",
+    "build:demo": "node demo/build.mjs",
+    "preview:local": "node src/server/preview.ts --demo-manager",
+    "dev:api": "node src/server/fastify.ts",
+    "dev:telegram": "node --env-file=.env.telegram.local src/server/fastify.ts",
+    "dev:web": "vite --configLoader native --host 127.0.0.1",
+    "build": "vite build --configLoader native",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/domain.test.ts tests/api.test.ts tests/academy.test.ts tests/auth.test.ts tests/calculators.test.ts tests/table.test.ts tests/club.test.ts",
+    "test:browser": "node tests/browser-qa.mjs",
+    "test:stack": "npm run build && node tests/browser-qa.mjs --stack"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "pg": "^8.13.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.11.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.0.0",
+    "esbuild": "0.25.12"
+  }
+}

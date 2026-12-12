@@ -1,0 +1,80 @@
+{
+  "lesson": {
+    "id": "river-pot-odds",
+    "version": 1,
+    "title": "Цена колла (ответа на ставку)",
+    "skill": "mathematics",
+    "subtitle": "Ривер · 01 / 01",
+    "theory": "Ривер — пятая, последняя общая карта. Больше карт не будет. Колл — уравнять ставку соперника. Фолд — сбросить карты и выйти из раздачи. Сравни шанс победить с минимальным шансом, при котором колл выгоден."
+  },
+  "demonstration": {
+    "id": "river-example",
+    "version": 1,
+    "title": "Разбор с открытыми картами",
+    "board": [
+      "Ks",
+      "8d",
+      "4c",
+      "Jc",
+      "2h"
+    ],
+    "heroCards": [
+      "Kh",
+      "Qh"
+    ],
+    "opponentCards": [
+      "Kd",
+      "Js"
+    ],
+    "heroPosition": "BB",
+    "opponentPosition": "BTN",
+    "potBefore": 12000,
+    "opponentBet": 6000,
+    "heroStack": 6000,
+    "opponentAllIn": true,
+    "history": [
+      "Ривер: ты пропустил ход (чек)",
+      "Соперник поставил все оставшиеся 6 000 (олл-ин)"
+    ],
+    "model": {
+      "bluffs": 3,
+      "total": 8,
+      "description": "Представь 8 одинаково вероятных рук соперника: 3 слабее твоей (блеф), 5 сильнее. Ничьих нет. Это учебное предположение."
+    }
+  },
+  "practice": {
+    "id": "river-practice",
+    "version": 1,
+    "title": "Твоё решение",
+    "board": [
+      "Qs",
+      "7d",
+      "2c",
+      "Jh",
+      "4s"
+    ],
+    "heroCards": [
+      "Qh",
+      "9h"
+    ],
+    "opponentCards": [
+      "Qd",
+      "Jd"
+    ],
+    "heroPosition": "BB",
+    "opponentPosition": "BTN",
+    "potBefore": 18000,
+    "opponentBet": 9000,
+    "heroStack": 9000,
+    "opponentAllIn": true,
+    "history": [
+      "Ривер: ты пропустил ход (чек)",
+      "Соперник поставил все оставшиеся 9 000 (олл-ин)"
+    ],
+    "model": {
+      "bluffs": 1,
+      "total": 5,
+      "description": "Представь 5 одинаково вероятных рук соперника: одна слабее твоей, четыре сильнее. Ничьих нет. Это учебное предположение."
+    }
+  }
+}
