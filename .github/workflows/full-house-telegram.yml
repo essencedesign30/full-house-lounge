@@ -29,7 +29,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re, sys, urllib.request, urllib.error
           token = os.environ.get('BOT_TOKEN', '')
-          url = 'https://essencedesign30.github.io/full-house-lounge/'
+          url = 'https://fullhouse.89.125.129.54.sslip.io/'
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args):
                   return None
@@ -51,6 +51,15 @@ jobs:
           if not bot.get('is_bot') or bot.get('username','').lower() != 'fullhouse30_bot':
               sys.exit('Unexpected bot. No changes made.')
           print('Verified @fullhouse30_bot')
+          webhook = api('getWebhookInfo', {})
+          print('Webhook status:', 'unset' if not webhook.get('url') else ('matched' if webhook['url']==url+'api/telegram/webhook' else 'other'))
+          print('Webhook delivery error:', bool(webhook.get('last_error_date')))
+          try:
+              with client.open(url+'api/health',timeout=12) as res:
+                  health = json.load(res)
+              print('App online:', health.get('mode')=='telegram', 'start handler:', bool(health.get('telegramStart')))
+          except Exception:
+              print('Health endpoint unreachable')
           if os.environ.get('ACTION') != 'personal-menu':
               sys.exit(0)
           chat = os.environ.get('CHAT_ID','')
