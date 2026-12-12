@@ -1,0 +1,69 @@
+name: Full House Telegram
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/full-house-telegram.yml"]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Проверить подключение или поставить личную кнопку"
+        required: true
+        type: choice
+        options:
+          - verify
+          - personal-menu
+        default: verify
+permissions: {}
+jobs:
+  telegram:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify bot and configure personal menu only on request
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.FHL_ESSENCE_TELEGRAM_ID }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request, urllib.error
+          token = os.environ.get('BOT_TOKEN', '')
+          url = 'https://essencedesign30.github.io/full-house-lounge/'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          client = urllib.request.build_opener(NoRedirect)
+          def api(method, data):
+              try:
+                  request = urllib.request.Request('https://api.telegram.org/bot'+token+'/'+method,
+                      json.dumps(data).encode(), {'Content-Type':'application/json'})
+                  with client.open(request,timeout=12) as res:
+                      response = json.load(res)
+                  if not response['ok']:
+                      raise ValueError()
+                  return response['result']
+              except Exception:
+                  sys.exit('Telegram rejected '+method+' or was unavailable.')
+          if not token:
+              sys.exit('Missing TELEGRAM_BOT_TOKEN')
+          bot = api('getMe', {})
+          if not bot.get('is_bot') or bot.get('username','').lower() != 'fullhouse30_bot':
+              sys.exit('Unexpected bot. No changes made.')
+          print('Verified @fullhouse30_bot')
+          if os.environ.get('ACTION') != 'personal-menu':
+              sys.exit(0)
+          chat = os.environ.get('CHAT_ID','')
+          if not re.fullmatch('[1-9][0-9]{2,15}', chat):
+              sys.exit('Set FHL_ESSENCE_TELEGRAM_ID first')
+          with client.open(url,timeout=15) as page:
+              if 'ФУЛ ХАУС ЛАУНДЖ' not in page.read(1600).decode('utf-8','ignore'):
+                  sys.exit('Mobile app not ready.')
+          target = {'chat_id':int(chat)}
+          button = {'type':'web_app','text':'Full House','web_app':{'url':url}}
+          if api('getChatMenuButton',target) != button:
+              api('setChatMenuButton',{**target,'menu_button':button})
+          if api('getChatMenuButton',target) != button:
+              sys.exit('Menu not verified')
+          print('Personal menu confirmed')
+          PY
