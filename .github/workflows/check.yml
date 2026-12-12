@@ -36,4 +36,8 @@ jobs:
           trap 'docker logs fhl-ci' EXIT
           curl -fsS --retry 8 --retry-connrefused --retry-delay 2 -H 'Host: fhl.example' http://127.0.0.1:8787/api/health | grep telegram
           curl -fsS -H 'Host: fhl.example' http://127.0.0.1:8787/ | grep telegram-web-app
-      - run: npm run test:stack
+      - name: Test full stack in Google Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          TMPDIR: ${{ runner.temp }}
+        run: npm run test:stack
