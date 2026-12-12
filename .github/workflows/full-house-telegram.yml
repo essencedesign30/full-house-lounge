@@ -2,7 +2,7 @@ name: Full House Telegram
 on:
   push:
     branches: [main]
-    paths: [".github/workflows/full-house-telegram.yml"]
+    paths: [".github/workflows/full-house-telegram.yml", "src/server/telegram.ts", "src/server/fastify.ts"]
   workflow_dispatch:
     inputs:
       action:
@@ -51,6 +51,11 @@ jobs:
           if not bot.get('is_bot') or bot.get('username','').lower() != 'fullhouse30_bot':
               sys.exit('Unexpected bot. No changes made.')
           print('Verified @fullhouse30_bot')
+          import time
+          for _ in range(12):
+              if api('getWebhookInfo', {}).get('url') or os.environ.get('ACTION'):
+                  break
+              time.sleep(5)
           webhook = api('getWebhookInfo', {})
           print('Webhook status:', 'unset' if not webhook.get('url') else ('matched' if webhook['url']==url+'api/telegram/webhook' else 'other'))
           print('Webhook delivery error:', bool(webhook.get('last_error_date')))

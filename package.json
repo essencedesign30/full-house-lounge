@@ -15,7 +15,7 @@
     "dev:web": "vite --configLoader native --host 127.0.0.1",
     "build": "vite build --configLoader native",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/domain.test.ts tests/api.test.ts tests/academy.test.ts tests/auth.test.ts tests/calculators.test.ts tests/table.test.ts tests/club.test.ts",
+    "test": "node --test tests/domain.test.ts tests/api.test.ts tests/academy.test.ts tests/auth.test.ts tests/calculators.test.ts tests/table.test.ts tests/club.test.ts tests/telegram.test.ts",
     "test:browser": "node tests/browser-qa.mjs",
     "test:stack": "npm run build && node tests/browser-qa.mjs --stack"
   },
