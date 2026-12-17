@@ -32,7 +32,7 @@ export function clubView(h,state,a){
  const badge=r=>el('strong',{className:'booking-state '+(r.attended||r.status==='confirmed'?'correct':r.status==='pending'?'caution':'muted')},status(r));
  function item(t){
   const summary=t.finishedAt?(managing?'Участники · '+t.attended:t.mine?.stats?'Место '+number(t.mine.stats.place)+' из '+t.attended+' · '+number(t.mine.stats.points)+' очк.':t.rules.kind==='Турнир'?'Итоги ещё не внесены':'Встреча завершена'):managing?(pending(t)?'Ждут ответа · '+pending(t):'Участники · '+t.players.length):
-    t.mine?status(t.mine):!t.open?'Запись закрыта':t.available?count(t):'Свободных мест нет';
+    t.mine?.position?'Стол '+t.mine.position.table+' · Место '+t.mine.position.seat:t.mine?status(t.mine):!t.open?'Запись закрыта':t.available?count(t):'Свободных мест нет';
   return btn(el('span',{className:'event-row-inner'},
    el('span',{className:'date-tile'},el('strong',null,fmt(t.startsAt,{day:'2-digit'})),el('span',null,fmt(t.startsAt,{month:'short'}).replace('.',''))),
    el('span',{className:'event-text'},el('span',{className:'eyebrow'},(t.finishedAt?fmt(t.startsAt,{year:'numeric'}).replace(/\D/g,''):fmt(t.startsAt,{weekday:'short'}))+' · '+time(t.startsAt)+' · '+t.rules.kind),

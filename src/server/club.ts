@@ -1,3 +1,4 @@
+import {arrange,readSeating,releasePosition,defaultLayout} from './local-seating.ts';
 import {directory,seats,extras,updateSeat} from './local-players.ts';
 import { randomUUID } from 'node:crypto';
 import { changeBooking, ClubError, eventTime, templates, tournamentStats, validateEvent, type Event, type Registration } from '../core/club.ts';
@@ -90,9 +91,14 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
    const desktop=localManager&&userId===DEV_USER&&admin&&!!store.saveProfile;
-   if(method==='POST'&&path==='/api/club/manage/seat'&&desktop){
+   if(method==='POST'&&path==='/api/club/manage/seating'&&desktop){
+    const event=await eventById(b.eventId);
+    const change=await arrange(q,event,b);
+    await audit('seating',event.id,event.id,change.before,change.after);
+   }else if(method==='POST'&&path==='/api/club/manage/seat'&&desktop){
     const event=await eventById(b.eventId);
     const change=await updateSeat(q,event,b,stamp);
+    if(change.next.out)await releasePosition(q,event.id,change.old.id);
     await audit('seat',event.id,change.old.id,change.old,change.next);
    }else if(method==='POST'&&path==='/api/club/manage/guest'&&localManager&&userId===DEV_USER){
     const event=await eventById(b.eventId);checkRevision(event.revision);
@@ -199,6 +205,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      if(!current)throw new ClubError(404,'Заявка не найдена.');
      checkRevision(current.revision);
      const next=changeBooking(event,current,b.action,now);
+     if(store.saveProfile&&next.status==='cancelled')await releasePosition(q,event.id,current.id);
      if(store.saveProfile&&b.action==='undo')await q('DELETE FROM local_seats WHERE registration_id=?',current.id);
      await q('UPDATE pilot_registrations SET status=?,attended=?,revision=?,updated_at=? WHERE id=?',next.status,next.attended?1:0,next.revision,stamp,next.id);
      if(admin)await audit(String(b.action),event.id,next.id,current,next);
@@ -211,14 +218,15 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const regs=await q('SELECT r.*,s.registration_id,s.place,s.knockouts,s.reentries,s.extra_chips,s.points100 FROM pilot_registrations r LEFT JOIN pilot_results s ON r.event_id=s.event_id AND r.id=s.registration_id WHERE '+scope+' ORDER BY r.updated_at',userId);
    const profiles=desktop?await directory(q):[];
    const seatData=desktop?await seats(q):[];
-   const person=(r:Row)=>({...(desktop?{playerId:r.player_id,seat:seatData.find(s=>s.id===r.id)}:{}),...readBooking(r),stats:statsOf(r),label:desktop?profiles.find(p=>p.id===r.player_id)?.name??'Игрок':localManager&&String(r.player_id).startsWith('guest:')?String(r.player_id).slice(43):r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
+   const seating=store.saveProfile?await readSeating(q):null;
+   const person=(r:Row)=>({...(seating?.positions.has(String(r.id))?{position:seating.positions.get(String(r.id))}:{}),...(desktop?{playerId:r.player_id,seat:seatData.find(s=>s.id===r.id)}:{}),...readBooking(r),stats:statsOf(r),label:desktop?profiles.find(p=>p.id===r.player_id)?.name??'Игрок':localManager&&String(r.player_id).startsWith('guest:')?String(r.player_id).slice(43):r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
    const events=rows.map(readEvent).filter(e=>!e.rules.archived).map(event=>{
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
     return {...event,...eventTime(event,now),
      ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:event.rules.entryRub==null?sampleAnnouncement:{address:sampleAnnouncement.address,entryRub:event.rules.entryRub,bonuses:[]}}:{}),
      available:event.capacity-Number(tally?.reserved??0),attended:Number(tally?.present??0),mine:mine?person(mine):null,
-     ...(desktop?{chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),
+     ...(desktop?{layout:seating?.layouts.get(event.id)??defaultLayout(event.capacity),chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
    const auditLog=admin?await q('SELECT action,event_id,target_id,created_at FROM pilot_audit ORDER BY created_at DESC LIMIT 50'):[];

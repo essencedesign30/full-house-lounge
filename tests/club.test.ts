@@ -257,3 +257,54 @@ test('A saved local profile can be booked again without duplicating identity',as
  assert.equal((booked.body as any).events.find((t:any)=>t.id===event.id).players[0].label,'Иван');
  assert.equal((await call('guest',payload)).status,409);
 });
+
+test('Local seating balances tables, swaps positions, rejects stale edits and releases busts',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=async(path='',body?:unknown)=>api(db,body?'POST':'GET','/api/club/manage'+path,body,auth);
+ const current=async()=>((await call()).body as any).events.find((e:any)=>e.started&&!e.finishedAt&&e.attended===3);
+ const e=await current();
+ const move=async(action:string,params={})=>call('/seating',{eventId:e.id,revision:(await current()).layout.revision,action,...params});
+ assert.equal((await move('layout',{count:1,size:2})).status,200);
+ assert.equal((await move('auto')).status,409);
+ assert.equal((await move('layout',{count:2,size:2})).status,200);
+ assert.equal((await move('auto')).status,200);
+ const placed=await current();
+ const [a,b,c]=placed.players;
+ assert.equal(new Set(placed.players.map((p:any)=>p.position.table)).size,2);
+ assert.equal(new Set(placed.players.map((p:any)=>JSON.stringify(p.position))).size,3);
+ assert.equal((await move('move',{id:a.id,...b.position})).status,409);
+ assert.equal((await move('swap',{id:a.id,other:b.id,...b.position})).status,200);
+ const after=await current();
+ assert.deepEqual(after.players.find((p:any)=>p.id===a.id).position,b.position);
+ assert.deepEqual(after.players.find((p:any)=>p.id===b.id).position,a.position);
+ assert.equal((await move('clear',{revision:placed.layout.revision})).status,409);
+ assert.equal((await move('layout',{count:1,size:2})).status,409);
+ await move('remove',{id:c.id});
+ await move('fill');
+ assert.deepEqual((await current()).players.find((p:any)=>p.id===a.id).position,b.position);
+ const player=(await api(db,'GET','/api/club',undefined,auth)).body as any;
+ const mine=player.events.find((t:any)=>t.id===e.id);
+ assert.ok(mine.mine.position);
+ assert.equal(mine.players,undefined);
+ assert.equal(mine.layout,undefined);
+ assert.equal((await call('/seat',{eventId:e.id,id:mine.mine.id,revision:mine.mine.revision,out:true,rebuy:0,reentries:0,addon:0})).status,200);
+ assert.equal((await current()).mine.position,undefined);
+ assert.equal((await move('move',{id:mine.mine.id,...mine.mine.position})).status,409);
+});
+
+test('Pending applications cannot be seated and cancellation frees the seat',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=async(path:string,body:any)=>api(db,'POST','/api/club'+path,body,auth);
+ const event=draft();
+ const find=(r:any)=>r.body.events.find((e:any)=>e.id===event.id);
+ const created=find(await call('/manage/event',event));
+ const pending=find(await call('/booking',{eventId:event.id,eventRevision:created.revision,revision:0,action:'register'})).mine;
+ const req={action:'move',eventId:event.id,revision:0,id:pending.id,table:1,seat:2};
+ assert.equal((await call('/manage/seating',req)).status,409);
+ const confirmed=find(await call('/manage/booking',{action:'confirm',eventId:event.id,id:pending.id,revision:pending.revision})).mine;
+ assert.equal((await call('/manage/seating',req)).status,200);
+ const cancelled=find(await call('/booking',{action:'cancel',eventId:event.id,revision:confirmed.revision}));
+ assert.equal(cancelled.mine.position,undefined);
+});

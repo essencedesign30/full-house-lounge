@@ -141,6 +141,7 @@ export function tournamentCard(h,t,state,a,{nearest=false,booking,status,code}){
      h('p',null,'Уровень — '+rules.minutes+' мин. '+(rules.lateMinutes?'Запись до '+formatTime(t.closesAt)+' по Астрахани.':'Запись до старта.')),
      h('p',null,'Блайнды — '+rules.levels.join(' → ')+'.'),
      h('p',null,'Перерыв — '+rules.breaks.toLowerCase()+'. Анте — '+rules.ante.toLowerCase()+'.'))),
+   active&&r.position?h('div',{className:'my-position',role:'status'},span('','Ваше место'),h('strong',null,'Стол '+r.position.table+' · Место '+r.position.seat)):null,
    active?div('tour-status',h('span',{role:'status'},status(r)+' · '+code(r.id)),
     btn('tour-sync','Обновить статус',()=>a.loadClub(false))):null,
    controls()),

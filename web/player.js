@@ -286,6 +286,7 @@ export function playerView(h,state,a){
     el('div','',el('span','eyebrow','ГЛОБАЛЬНЫЙ РЕЙТИНГ'),el('strong','',rank)),
     el('div','',el('span','eyebrow','ОЧКИ'),el('strong','',standing?.points==null?'—':fmt(standing.points)))):
    el('p','muted','Рейтинг недоступен. Обнови расписание на главной.'),
+  ...(member?.events??[]).filter(t=>!t.finishedAt&&t.mine.position).map(t=>el('div','my-position',el('span','',t.rules.name),el('strong','','Стол '+t.mine.position.table+' · Место '+t.mine.position.seat))),
   finished.length?el('details','info-panel',
    el('summary','','Мои турниры · '+finished.length+'　Победы · '+finished.filter(t=>t.mine.stats?.place===1).length),
    ...finished.map(t=>el('div','club-capacity',

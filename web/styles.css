@@ -679,3 +679,6 @@ h1,h2,.cover-title,.monogram{font-variant-numeric:lining-nums tabular-nums}
  .matrix-wave{animation:gather-wave 6s linear infinite}
 }
 /* End Matrix gathering */
+.my-position{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:12px 14px;border:1px solid #bb9459;border-radius:12px;background:linear-gradient(115deg,#113e2a,#062319);color:#fff3d8;line-height:1.35}
+.my-position span{font-size:14px;overflow-wrap:anywhere}
+.my-position strong{font-size:18px;color:#ffdc95;white-space:nowrap}

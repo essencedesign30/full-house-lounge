@@ -1,7 +1,7 @@
 if(connected){
  const head=$('#cardHead'),body=$('#cardBody'),deskEl=$('#desk'),bridge=window.timerBridge;
- const tabs=['Обзор','Участники','Таймер и ТВ','Структура','Результаты'];
- const glyph=['CalendarDays','Users','Monitor','Layers','Trophy'];
+ const tabs=['Обзор','Участники','Таймер и ТВ','Структура','Результаты','Рассадка'];
+ const glyph=['CalendarDays','Users','Monitor','Layers','Trophy','Users'];
  const button=(label,fn,cls='')=>'<button class="'+cls+'" onclick="'+fn+'">'+label+'</button>';
  const row=(k,v)=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>';
  const val=n=>n==null?'—':num(n);
@@ -41,7 +41,7 @@ if(connected){
   $('#timerMenu').classList.remove('active');$('nav button').classList.add('active');
   tab=which;renderCard();window.scrollTo(0,0)
  };
- window.restoreCard=()=>{const m=location.hash.match(/^#event-([a-f0-9-]+)\/([0-4])$/);if(m)openCard(m[1],+m[2])};
+ window.restoreCard=()=>{const m=location.hash.match(/^#event-([a-f0-9-]+)\/([0-5])$/);if(m)openCard(m[1],+m[2])};
  window.cardTab=i=>{
   if(bridge.dirty&&![2,3].includes(i))return toast('Сохраните или отмените изменения');
   tab=i;renderCard()
@@ -54,7 +54,7 @@ if(connected){
   history.replaceState(null,'','#event-'+event.id+'/'+tab);
   head.innerHTML=button(icons.ChevronRight+'Все турниры','leaveTimer()','crumb')+
     '<h1>'+esc(event.n)+'</h1><div class="row"><span class="status s'+(done?1:event.s)+'">'+(done?'Завершён':t.started?'Идёт турнир':statusNames[event.s])+'</span>'+icons.Calendar+date(event.day)+' · '+event.hour+'　UTC+4　 /　'+short[event.m]+'　 /　Бай-ин '+money(event.fee)+'</div>'+
-    '<div id="cardTabs">'+tabs.map((name,i)=>'<button aria-selected="'+(i===tab)+'" onclick="cardTab('+i+')">'+icons[glyph[i]]+name+'</button>').join('')+'</div>';
+    '<div id="cardTabs">'+[0,1,5,2,3,4].map(i=>'<button aria-selected="'+(i===tab)+'" onclick="cardTab('+i+')">'+icons[glyph[i]]+tabs[i]+'</button>').join('')+'</div>';
   const tool=!done&&(tab===2||tab===3);
   deskEl.hidden=!tool;deskEl.dataset.tab=tab;body.hidden=tool;
   if(tool){
@@ -63,6 +63,7 @@ if(connected){
    for(const field of document.querySelectorAll('#plan input'))field.readOnly=tab===2;
    return
   }
+  if(tab===5)return showTables();
   if(tab===1)return roster(false);
   if(tab===4)return roster(true);
   if(tab===2||tab===3){
@@ -111,6 +112,7 @@ if(connected){
   $('#guestSearch').oninput=refreshGuest;refreshGuest();
   $('#guest').onsubmit=e=>{e.preventDefault();send('guest',{name:$('#guestName').value,playerId:options[$('#known').value]?.id,revision:event.revision})}
  };
+ /* seating */
  function roster(results){
   const done=finished(),t=event.raw,waiting=players().some(p=>p.status==='pending');
   const list=results?present().sort((a,b)=>(a.stats?.place??a.seat?.place??999)-(b.stats?.place??b.seat?.place??999)):players();
@@ -120,7 +122,7 @@ if(connected){
    (list.length?'<table><thead><tr><th>Игрок</th>'+(results?'<th>Место<th>Нокауты<th>Реэнтри<th>Доп. фишки<th>Очки':'<th>Статус<th>Реэнтри<th>Ребаи<th>Аддон, фишки')+'<th></tr></thead><tbody>'+list.map(p=>{
     const i=players().indexOf(p),x=extra(p),s=p.stats||{},b=(a,n)=>button(n,"bookCard("+i+",'"+a+"')");
     const controls=done?'':p.attended?button('Учёт фишек','playerCard('+i+')')+button(x.out?'Вернуть':'Выбыл','bust('+i+')')+b('undo','Снять явку'):(p.status==='pending'?b('confirm','Подтвердить'):t.canCheckIn?b('attend','Явка'):'')+b('cancel','Отменить');
-    return '<tr><td class="player">'+who(p)+' <small>· '+p.id.slice(0,5)+'</small></td>'+(results?[s.place??x.place,s.knockouts,s.reentries??x.reentries,s.extraChips??chips(p),s.points].map(n=>'<td>'+val(n)+'</td>').join('')+'<td>'+(done?button(s.place?'Изменить':'Внести результат','playerCard('+i+',true)'):''):'<td class="badge">'+(done&&p.attended?'Участвовал':badge(p))+'</td><td>'+(x.reentries||0)+'</td><td>'+(x.rebuy||0)+'</td><td>'+num(x.addon||0)+'</td><td>'+controls)+'</td></tr>'
+    return '<tr><td class="player">'+who(p)+' <small>· '+(p.position?'Стол '+p.position.table+' / '+p.position.seat:p.id.slice(0,5))+'</small></td>'+(results?[s.place??x.place,s.knockouts,s.reentries??x.reentries,s.extraChips??chips(p),s.points].map(n=>'<td>'+val(n)+'</td>').join('')+'<td>'+(done?button(s.place?'Изменить':'Внести результат','playerCard('+i+',true)'):''):'<td class="badge">'+(done&&p.attended?'Участвовал':badge(p))+'</td><td>'+(x.reentries||0)+'</td><td>'+(x.rebuy||0)+'</td><td>'+num(x.addon||0)+'</td><td>'+controls)+'</td></tr>'
    }).join('')+'</tbody></table>':'<div class="empty">'+(results?'Пока нет игроков с явкой':'Заявок пока нет')+'</div>')+
    (!results&&!done?'<div class="item"><b>Фишки по явке　'+num(total())+'</b>'+'<small>Обновляется на ТВ автоматически</small>'+'</div>':'')+'</div>'
  }

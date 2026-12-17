@@ -102,6 +102,17 @@ export function createController(paint) {
  }
  const memberOf=data=>({standing:data.standing,events:data.events.filter(t=>t.mine).map(({mine,finishedAt,rules,startsAt})=>({mine,finishedAt,rules,startsAt}))});
  const actions={
+  async refreshSeating(){
+   if(state.busy||state.page!=='club'||state.club?.managing||state.club?.confirm||!['event','list'].includes(state.club?.screen))return;
+   const previous=state.club;
+   try{
+    const data=await request('club');
+    if(state.club!==previous||state.busy)return;
+    const positions=events=>JSON.stringify(events.filter(t=>t.mine?.position).map(t=>[t.id,t.mine.position,t.finishedAt]));
+    if(positions(data.events)!==positions(previous.data?.events??[]))
+     update({member:memberOf(data),club:{...previous,data,receivedAt:Date.now()}});
+   }catch{ /* Keep the last confirmed assignment until the preview reconnects. */ }
+  },
   async refreshMember(){
    if(state.page!=='profile'||state.busy)return;
    try{
