@@ -33,6 +33,7 @@ export function createController(paint) {
   if(location.hash==='#frames')history.replaceState(history.state,'',location.pathname+location.search);
   if(page==='club')return loadClub(false,{screen:'list',fromProfile:false});
   update({page,lesson:null,result:null,club:null,appearanceOpen:false,photoMessage:'',error:''});
+  if(page==='profile'&&state.mode==='local-development')void actions.refreshMember();
  }
  function clubPage(patch){
   if(state.busy)return;
@@ -46,7 +47,7 @@ export function createController(paint) {
   try{
    const suffix=managing?'/manage':'';
    const [{clubView},data]=await Promise.all([import('./club.js'),request('club'+suffix+(command?'/'+command.path:''),command?{method:'POST',body:JSON.stringify(command.body)}:{})]);
-   update({busy:false,member:{standing:data.standing,events:data.events.filter(t=>t.mine).map(({mine,finishedAt,rules})=>({mine,finishedAt,rules}))},club:{...base,...patch,data,view:clubView,receivedAt:Date.now()}});
+   update({busy:false,member:memberOf(data),club:{...base,...patch,data,view:clubView,receivedAt:Date.now()}});
   }catch(e){
    const expired=e.status===401||e.status===403;
    update({busy:false,club:expired?{screen:'list',managing:false}:base,error:e.club??(e.status===401?'Сессия истекла. Открой приложение заново.':'Нет ответа от клуба. Обнови расписание и проверь статус.')});
@@ -99,7 +100,15 @@ export function createController(paint) {
   catch(e){update({photoMessage:e.message});}
   finally{update({busy:false});}
  }
+ const memberOf=data=>({standing:data.standing,events:data.events.filter(t=>t.mine).map(({mine,finishedAt,rules,startsAt})=>({mine,finishedAt,rules,startsAt}))});
  const actions={
+  async refreshMember(){
+   if(state.page!=='profile'||state.busy)return;
+   try{
+    const member=memberOf(await request('club'));
+    if(state.page==='profile'&&JSON.stringify(member)!==JSON.stringify(state.member))update({member});
+   }catch{ /* Keep the last known standings while offline. */ }
+  },
   previewFrame(id){if(state.page==='frames')update({framePreview:id,photoMessage:''});},
   applyFrame(){if(state.page==='frames'&&state.framePreview)appearance({frame:state.framePreview});},
   appearance,photo,toggleAppearance(){update({appearanceOpen:!state.appearanceOpen,photoMessage:''});},

@@ -4,6 +4,7 @@ export const DEV_USER='local-demo';
 export type SavedAttempt={userId:string;input:AttemptInput;result:AttemptResult;createdAt:string};
 export interface Store{
  club:ClubTransaction;
+ saveProfile?(id:string,nickname:string,name:string):Promise<void>;
  ensureUser(userId:string):Promise<void>;
  find(userId:string,id:string):Promise<SavedAttempt|undefined>;
  save(row:SavedAttempt):Promise<SavedAttempt>;

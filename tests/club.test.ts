@@ -210,3 +210,50 @@ test('Local tournament card adds a confirmed guest and respects the last seat',a
  const attended=await call('booking',{id:table.players[0].id,eventId:event.id,action:'attend',revision:table.players[0].revision});
  assert.equal((attended.body as any).events.find((e:any)=>e.id===event.id).attended,1);
 });
+
+test('Local seats recalculate chips, restore players and publish final places privately',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=async(path='',body?:unknown)=>api(db,body?'POST':'GET','/api/club/manage'+path,body,auth);
+ const current=async()=>((await call()).body as any).events.find((e:any)=>e.started&&!e.finishedAt&&e.attended===3);
+ const e=await current();
+ const [a,b,c]=e.players;
+ const move=async(id:string,out:boolean,reentries=0)=>{
+  const p=(await current()).players.find((p:any)=>p.id===id);
+  return call('/seat',{eventId:e.id,id,revision:p.revision,out,reentries,rebuy:1,addon:250});
+ };
+ assert.equal((await move(a.id,true)).status,200);
+ assert.equal((await current()).chips,e.rules.stack*4+250);
+ await move(b.id,true);
+ assert.equal((await move(c.id,true)).status,409);
+ await move(a.id,true,1);
+ let players=(await current()).players;
+ assert.equal(players.find((p:any)=>p.id===a.id).seat.out,false);
+ assert.equal(players.find((p:any)=>p.id===b.id).seat.place,3);
+ assert.equal(players.find((p:any)=>p.id===c.id).seat.place,null);
+ await move(a.id,true,1);
+ const result=await call('/finish',{eventId:e.id,revision:e.revision,attended:3,reserved:3});
+ assert.equal(result.status,200);
+ players=(result.body as any).events.find((t:any)=>t.id===e.id).players;
+ assert.equal(players.find((p:any)=>p.id===c.id).stats.place,1);
+ const player=(await api(db,'GET','/api/club',undefined,auth)).body as any;
+ assert.equal(player.profiles,undefined);
+ const mine=player.events.find((t:any)=>t.id===e.id);
+ assert.equal(mine.players,undefined);
+ assert.ok(mine.mine.stats.place);
+});
+test('A saved local profile can be booked again without duplicating identity',async t=>{
+ const {db}=await setup(t,false);
+ await db.ensureUser('tg:123456');
+ await db.saveProfile!('tg:123456','ace','Иван');
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=(path:string,body:unknown)=>api(db,'POST','/api/club/manage/'+path,body,auth);
+ const event=draft();
+ const result=(await call('event',event)).body as any;
+ assert.equal(result.profiles.find((p:any)=>p.telegramId==='123456').nickname,'ace');
+ const payload={eventId:event.id,playerId:'tg:123456',revision:result.events.find((t:any)=>t.id===event.id).revision};
+ const booked=await call('guest',payload);
+ assert.equal(booked.status,200);
+ assert.equal((booked.body as any).events.find((t:any)=>t.id===event.id).players[0].label,'Иван');
+ assert.equal((await call('guest',payload)).status,409);
+});

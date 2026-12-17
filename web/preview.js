@@ -20,7 +20,7 @@ function h(tag,props,...children){
 const root=document.getElementById('app');
 let page='';
 createController((state,actions)=>{
- window.onstorage=e=>{if(e.key==="fhl-schedule"&&state.page==="club"&&state.club?.screen==="list"&&!state.busy&&!state.club.confirm)actions.loadClub(state.club.managing,{screen:"list"})};
+ window.onstorage=e=>{if(e.key==="fhl-schedule"&&state.page==="profile")void actions.refreshMember();if(e.key==="fhl-schedule"&&state.page==="club"&&state.club?.screen==="list"&&!state.busy&&!state.club.confirm)actions.loadClub(state.club.managing,{screen:"list"})};
  const previousFocus=document.activeElement;const key=state.page==='club'?state.page+state.club.managing+state.club.screen:state.page;const samePage=page===key;
  root.replaceChildren(view(h,state,actions));
  if(!samePage){page=key;window.scrollTo(0,0);}

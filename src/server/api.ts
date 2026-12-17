@@ -15,6 +15,7 @@ export async function api(store:Store,method:string,path:string,body:unknown,aut
   let login;
   try{login=auth.login((body as {initData:string}).initData);}catch{return error(401,'INVALID_TELEGRAM_DATA');}
   await store.ensureUser(login.userId);
+  await store.saveProfile?.(login.userId,login.player.nickname,login.displayName);
   return reply(200,{token:login.token,expiresAt:login.expiresAt,player:login.player});
  }
  const userId=auth.identify(authorization);

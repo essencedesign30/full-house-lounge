@@ -6,8 +6,9 @@ if(connected){
  const row=(k,v)=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>';
  const val=n=>n==null?'—':num(n);
  const badge=p=>p.status==='pending'?'Заявка':!p.attended?'Подтверждён':extra(p).out?'Выбыл':'В игре';
- const extra=p=>JSON.parse(localStorage.getItem('seat:'+p.id)||'{}');
- const who=p=>esc(p.label==='Ты'?'Игрок мини-аппа':p.label);
+ const extra=p=>p.seat||{};
+ const who=p=>button(esc(p.label),'openMember('+players().indexOf(p)+')');
+ window.openMember=i=>showPlayers(players()[i].playerId);
  let event,tab=0,changing=false;
  const players=()=>event.raw.players;
  const present=()=>players().filter(p=>p.attended);
@@ -96,32 +97,49 @@ if(connected){
   finally{changing=false}
  }
  window.registrationCard=()=>send('event',{action:'edit',desktop:true,id:event.id,revision:event.revision,name:event.n,entryRub:event.fee,startsAt:event.raw.startsAt,capacity:event.cap,registration:event.s?0:1,templateId:event.raw.rules.id,coverId:event.raw.rules.coverId});
- window.bookCard=(i,action)=>{const p=players()[i];if(action==='cancel'&&!confirm('Отменить заявку игрока?'))return;send('booking',{action,id:p.id,revision:p.revision})};
+ window.bookCard=(i,action)=>{const p=players()[i];if(action==='undo'&&p.seat&&(p.seat.out||chips(p))&&!confirm('Снять явку и удалить учёт фишек и выбывания?'))return;if(action==='cancel'&&!confirm('Отменить заявку игрока?'))return;send('booking',{action,id:p.id,revision:p.revision})};
  window.guestCard=()=>{
-  modal('Добавить игрока','<form id="guest"><label>Имя или ник<input required maxlength="40" id="guestName"></label><p class="issue" id="issue"></p><button class="red">Добавить в список</button></form>');
-  $('#guest').onsubmit=e=>{e.preventDefault();send('guest',{name:$('#guestName').value,revision:event.revision})}
+  const options=clubProfiles.filter(person=>!players().some(p=>p.playerId===person.id));
+  modal('Добавить игрока','<form id="guest"><label>Поиск в базе<input id="guestSearch" placeholder="Имя, ник или Telegram ID"></label><label>Игрок<select id="known"></select></label><label id="newName">Имя нового гостя<input required maxlength="40" id="guestName"></label><p class="issue" id="issue"></p><button class="red">Добавить в список</button></form>');
+  function refreshGuest(){
+   const q=$('#guestSearch').value;
+   $('#known').innerHTML='<option value="">Новый гость</option>'+options.map((p,i)=>findPlayers(p,q)?'<option value="'+i+'">'+esc(p.name)+' · '+esc(p.telegramId||p.id.slice(-6))+'</option>':'').join('');
+   if(q&&$('#known').options.length>1)$('#known').selectedIndex=1;
+   $('#known').onchange()
+  }
+  $('#known').onchange=()=>{$('#newName').hidden=$('#guestName').disabled=$('#known').value!==''};
+  $('#guestSearch').oninput=refreshGuest;refreshGuest();
+  $('#guest').onsubmit=e=>{e.preventDefault();send('guest',{name:$('#guestName').value,playerId:options[$('#known').value]?.id,revision:event.revision})}
  };
  function roster(results){
   const done=finished(),t=event.raw,waiting=players().some(p=>p.status==='pending');
-  const list=results?present().sort((a,b)=>(a.stats?.place??999)-(b.stats?.place??999)):players();
+  const list=results?present().sort((a,b)=>(a.stats?.place??a.seat?.place??999)-(b.stats?.place??b.seat?.place??999)):players();
   const help=!t.started?'Завершение доступно после времени старта.':waiting?'Сначала разберите все заявки.':!t.attended?'Отметьте явку хотя бы одного игрока.':'После завершения состав участников фиксируется.';
   const right=results?(!done&&t.started&&!waiting&&t.attended?button('Завершить турнир','finishCard()','red'):''):(!done&&t.open&&t.available?button(icons.Plus+' Добавить игрока','guestCard()','red'):'');
   body.innerHTML='<div class="box"><div class="title"><h2>'+tabs[tab]+' · '+list.length+'</h2><div class="row">'+button('Обновить','refreshCard()')+right+'</div></div><p class="muted">'+(results?done?'Места и очки сохраняются в мини-аппе.':help:done?'Состав зафиксирован.':t.canCheckIn?'Отмечайте явку и учитывайте дополнительные фишки.':'Явка доступна за час до старта. Заявки можно подтвердить заранее.')+'</p>'+
    (list.length?'<table><thead><tr><th>Игрок</th>'+(results?'<th>Место<th>Нокауты<th>Реэнтри<th>Доп. фишки<th>Очки':'<th>Статус<th>Реэнтри<th>Ребаи<th>Аддон, фишки')+'<th></tr></thead><tbody>'+list.map(p=>{
     const i=players().indexOf(p),x=extra(p),s=p.stats||{},b=(a,n)=>button(n,"bookCard("+i+",'"+a+"')");
     const controls=done?'':p.attended?button('Учёт фишек','playerCard('+i+')')+button(x.out?'Вернуть':'Выбыл','bust('+i+')')+b('undo','Снять явку'):(p.status==='pending'?b('confirm','Подтвердить'):t.canCheckIn?b('attend','Явка'):'')+b('cancel','Отменить');
-    return '<tr><td class="player">'+who(p)+' <small>· '+p.id.slice(0,5)+'</small></td>'+(results?[s.place,s.knockouts,s.reentries??x.reentries,s.extraChips??chips(p),s.points].map(n=>'<td>'+val(n)+'</td>').join('')+'<td>'+(done?button(s.place?'Изменить':'Внести результат','playerCard('+i+',true)'):''):'<td class="badge">'+(done&&p.attended?'Участвовал':badge(p))+'</td><td>'+(x.reentries||0)+'</td><td>'+(x.rebuy||0)+'</td><td>'+num(x.addon||0)+'</td><td>'+controls)+'</td></tr>'
+    return '<tr><td class="player">'+who(p)+' <small>· '+p.id.slice(0,5)+'</small></td>'+(results?[s.place??x.place,s.knockouts,s.reentries??x.reentries,s.extraChips??chips(p),s.points].map(n=>'<td>'+val(n)+'</td>').join('')+'<td>'+(done?button(s.place?'Изменить':'Внести результат','playerCard('+i+',true)'):''):'<td class="badge">'+(done&&p.attended?'Участвовал':badge(p))+'</td><td>'+(x.reentries||0)+'</td><td>'+(x.rebuy||0)+'</td><td>'+num(x.addon||0)+'</td><td>'+controls)+'</td></tr>'
    }).join('')+'</tbody></table>':'<div class="empty">'+(results?'Пока нет игроков с явкой':'Заявок пока нет')+'</div>')+
-   (!results&&!done?'<div class="item"><b>Фишки по явке　'+num(total())+'</b>'+button('Передать на табло','sendChips()')+'</div>':'')+'</div>'
+   (!results&&!done?'<div class="item"><b>Фишки по явке　'+num(total())+'</b>'+'<small>Обновляется на ТВ автоматически</small>'+'</div>':'')+'</div>'
  }
- window.sendChips=()=>{if(total()>999999999)return toast('Сумма превышает лимит табло');bridge.setChips(event.id,total());toast('Число фишек передано на табло')};
  window.finishCard=()=>{if(confirm('Завершить турнир и остановить таймер?'))send('finish',{revision:event.revision,attended:event.raw.attended,reserved:event.used})};
- function storeSeat(p,x){localStorage.setItem('seat:'+p.id,JSON.stringify(x));dlg.close();renderCard()}
+ function storeSeat(p,x){send('seat',{id:p.id,revision:p.revision,out:!!x.out,rebuy:x.rebuy||0,reentries:x.reentries||0,addon:x.addon||0})}
  window.bust=i=>{const p=players()[i],x=extra(p);storeSeat(p,{...x,out:!x.out})};
  window.playerCard=(i,result=false)=>{
   const p=players()[i],x=extra(p),s=p.stats||{};
-  const fields=result?[['place','Место',s.place,1,event.raw.attended],['points','Очки',s.points??0,0,10000000],['knockouts','Нокауты',s.knockouts??0],['reentries','Реэнтри',s.reentries??x.reentries??0],['extraChips','Доп. фишки',s.extraChips??chips(p),0,1000000000]]:[['reentries','Реэнтри',x.reentries||0],['rebuy','Ребаи',x.rebuy||0],['addon','Фишки за аддон',x.addon||0,0,100000000]];
-  modal(p.label,'<form id="seat"><p>'+(result?'Итоги турнира':'Реэнтри и ребай добавляют по '+num(event.raw.rules.stack)+' фишек. Учёт хранится в этом браузере.')+'</p><div class="two">'+fields.map(([key,label,value,min=0,max=9999])=>'<label>'+label+'<input type="number" required name="'+key+'" min="'+min+'" max="'+max+'" step="'+(key==='points'?0.01:1)+'" value="'+(value??'')+'"></label>').join('')+'</div><p id="issue" class="issue"></p><button class="red resultSave">Сохранить</button></form>');
+  const fields=result?[['place','Место',s.place??x.place,1,event.raw.attended],['points','Очки',s.points??0,0,10000000],['knockouts','Нокауты',s.knockouts??0],['reentries','Реэнтри',s.reentries??x.reentries??0],['extraChips','Доп. фишки',s.extraChips??chips(p),0,1000000000]]:[['reentries','Реэнтри',x.reentries||0],['rebuy','Ребаи',x.rebuy||0],['addon','Фишки за аддон',x.addon||0,0,100000000]];
+  modal(p.label,'<form id="seat"><p>'+(result?'Итоги турнира':'Реэнтри и ребай добавляют по '+num(event.raw.rules.stack)+' фишек. Изменения попадут на табло автоматически.')+'</p><div class="two">'+fields.map(([key,label,value,min=0,max=9999])=>'<label>'+label+'<input type="number" required name="'+key+'" min="'+min+'" max="'+max+'" step="'+(key==='points'?0.01:1)+'" value="'+(value??'')+'"></label>').join('')+'</div><p id="issue" class="issue"></p><button class="red resultSave">Сохранить</button></form>');
+  const old=localStorage.getItem('seat:'+p.id);
+  if(old&&!result){
+   const restore=document.createElement('button');restore.type='button';restore.className='outline';restore.textContent='Подставить прежние значения из браузера';
+   restore.onclick=()=>{
+    try{const values=JSON.parse(old);for(const k of ['reentries','rebuy','addon'])$('#seat').elements[k].value=values[k]||0}
+    catch{$('#issue').textContent='Не удалось прочитать старые данные'}
+   };
+   $('#seat').prepend(restore)
+  }
   $('#seat').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,+v]));if(result)send('result',{id:p.id,revision:p.revision,stats:values});else storeSeat(p,{...x,...values})}
  };
  window.refreshCard=async()=>{

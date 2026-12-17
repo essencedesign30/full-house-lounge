@@ -26,6 +26,10 @@ export function createSqliteStore(path:string):Store{
    for(const {sql,args} of pilotExamples())db.prepare(sql).run(...args);
    db.prepare('INSERT INTO schema_migrations VALUES (4)').run();
   }
+  if(!db.prepare('SELECT 1 FROM schema_migrations WHERE version=6').get()){
+   db.exec(readFileSync(new URL('./migrations/006-local-players.sql',import.meta.url),'utf8'));
+   db.prepare('INSERT INTO schema_migrations VALUES (6)').run();
+  }
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');db.close();throw e;}
  const user=db.prepare('INSERT INTO users(id,role) VALUES (?,?) ON CONFLICT DO NOTHING');
@@ -46,5 +50,7 @@ export function createSqliteStore(path:string):Store{
  const add=db.prepare('INSERT INTO attempts(user_id,attempt_id,scenario_id,scenario_version,action,result_json,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING');
  const list=db.prepare('SELECT * FROM attempts WHERE user_id=? ORDER BY created_at DESC,rowid DESC');
  const find=async(userId:string,id:string)=>{const row=lookup.get(userId,id);return row?fromRow(row):undefined;};
- return {club,async ensureUser(id){user.run(id,'player');},find,async save(row:SavedAttempt){add.run(row.userId,row.input.attemptId,row.input.scenarioId,row.input.version,row.input.action,JSON.stringify(row.result),row.createdAt);const saved=await find(row.userId,row.input.attemptId);if(!saved)throw new Error('Persistence failed');return saved;},async history(userId){return list.all(userId).map(fromRow);},async close(){db.close();}};
+ return {club,async saveProfile(id,nickname,name){
+  await club(q=>q('INSERT INTO local_profiles VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET nickname=excluded.nickname,display_name=excluded.display_name',id,nickname,name));
+ },async ensureUser(id){user.run(id,'player');},find,async save(row:SavedAttempt){add.run(row.userId,row.input.attemptId,row.input.scenarioId,row.input.version,row.input.action,JSON.stringify(row.result),row.createdAt);const saved=await find(row.userId,row.input.attemptId);if(!saved)throw new Error('Persistence failed');return saved;},async history(userId){return list.all(userId).map(fromRow);},async close(){db.close();}};
 }

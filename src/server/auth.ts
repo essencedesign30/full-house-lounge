@@ -25,7 +25,7 @@ export function verifyTelegramInitData(raw:string,botToken:string,now=Math.floor
  const clean=(v:unknown)=>typeof v==='string'?Array.from(v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,32).join(''):'';
  const nickname=clean(profile.username)||clean(profile.first_name)||'игрок';
  const photo=typeof profile.photo_url==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(profile.photo_url)?profile.photo_url:null;
- return {userId:'tg:'+user.id,authDate,nickname,photo};
+ return {userId:'tg:'+user.id,authDate,nickname,photo,displayName:[clean(profile.first_name),clean(profile.last_name)].filter(Boolean).join(' ')||nickname};
 }
 export type AuthConfig={mode:'dev';demoManager?:boolean}|{mode:'telegram';botToken:string;sessionSecret:string;signatureTelegramId?:string};
 export function createAuth(config:AuthConfig){
@@ -36,9 +36,9 @@ export function createAuth(config:AuthConfig){
   demoManager:config.mode==='dev'&&config.demoManager===true,
   login(raw:string,now=Math.floor(Date.now()/1000)){
    if(config.mode!=='telegram')throw new Error('AUTH_DISABLED');
-   const {userId,nickname,photo}=verifyTelegramInitData(raw,config.botToken,now);
+   const {userId,nickname,photo,displayName}=verifyTelegramInitData(raw,config.botToken,now);
    const exp=now+1800, encoded=Buffer.from(JSON.stringify({sub:userId,exp,aud:'fhl'})).toString('base64url');
-   return {userId,player:{nickname,photo,...(userId==='tg:'+config.signatureTelegramId?{signatureFrame:true}:{}),key:signature(config.sessionSecret,'profile:'+userId).toString('hex').slice(0,32)},token:encoded+'.'+signature(config.sessionSecret,encoded).toString('hex'),expiresAt:exp};
+   return {userId,displayName,player:{nickname,photo,...(userId==='tg:'+config.signatureTelegramId?{signatureFrame:true}:{}),key:signature(config.sessionSecret,'profile:'+userId).toString('hex').slice(0,32)},token:encoded+'.'+signature(config.sessionSecret,encoded).toString('hex'),expiresAt:exp};
   },
   identify(authorization?:string,now=Math.floor(Date.now()/1000)){
    if(config.mode==='dev')return DEV_USER;

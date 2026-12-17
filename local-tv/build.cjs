@@ -8,6 +8,7 @@ if (!fs.existsSync('runtime/access')) {
 for (const name of ['admin','tv']) {
   const page = fs.readFileSync(name+'.template.html','utf8')
     .replace('{{schedule.js}}', () => fs.readFileSync('schedule.js','utf8'))
+    .replace('{{players.js}}', () => fs.readFileSync('players.js','utf8'))
     .replace('{{card.js}}', () => fs.readFileSync('card.js','utf8'))
     .replace('{{card.css}}', () => fs.readFileSync('card.css','utf8'))
     .replace('{{render.js}}', () => fs.readFileSync('render.js','utf8'))

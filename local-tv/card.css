@@ -49,3 +49,13 @@ body.inCard #desk .title{margin-bottom:8px}
 body.inCard #desk .control{margin-top:8px}
 body.inCard #desk[data-tab="3"] #plan{max-height:34vh}
 }
+#playersDesk{padding:10px 28px 36px}.directory{display:grid;grid-template-columns:1.35fr 1fr;gap:22px;align-items:start;margin-top:12px}
+.directory .box{padding:24px;min-width:0;background:linear-gradient(130deg,#041c12,#010c08 85%)}
+.directory h2{margin:6px 0;font-size:30px;overflow-wrap:anywhere}.directory p{color:#dac5a0;overflow-wrap:anywhere}
+#findPlayer{margin:15px 0 0;padding-left:15px;height:46px}
+#playerRows td{height:72px}#playerRows tr{cursor:pointer}#playerRows .picked{background:#12513270;box-shadow:inset 3px 0 #e9c282}
+#playerRows button{font-weight:600;max-width:23vw;overflow:hidden;text-overflow:ellipsis;display:block;padding:0}
+.directory small{display:block;color:#cca975;margin:5px 0 0}
+.profileStats{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0;border-block:var(--b);margin:22px 0 26px}
+.profileStats b{font-size:26px;display:block;margin-top:6px}.visit{width:100%;text-align:left;justify-content:space-between;padding:18px 0;border-bottom:var(--b);border-radius:0}
+.visit span:first-child{flex:1;overflow-wrap:anywhere}.visit span+span{text-align:right}#cardBody .player button{padding:0;border:none}

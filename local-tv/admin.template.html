@@ -170,8 +170,8 @@ for(const k of ['go','back','next','reset'])$('#'+k).onclick=()=>command(k);
 $('#launch').onclick=()=>{const win=window.open(location.href.split('#')[0]+'#tv-'+id,'tv_'+id);if(!win)toast('Разрешите всплывающие окна для табло');else win.focus()};
 function choose(e){
  id=e.id;localStorage.setItem('selectedClock',id);pick.value=id;
- let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:1200000,rows:defaults(e.level)});
- if(!s.version||s.config.title!==e.n){s.config.title=e.n;write(s)}
+ let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:e.raw?.chips??1200000,rows:defaults(e.level)});
+ if(!s.version||s.config.title!==e.n||(e.raw&&s.config.chips!==e.raw.chips)){if(e.raw)s.config.chips=e.raw.chips;s.config.title=e.n;write(s)}
  clock=s;lastVersion=s.version;$('#detail').textContent=short[e.m]+'　·　'+e.used+' / '+e.cap+' мест';sync()
 }
 pick.onchange=()=>{if(!clean()){pick.value=id;return}choose(data.events.find(e=>e.id===pick.value))};
@@ -191,7 +191,10 @@ window.timerBridge={
  get state(){return clock&&resolve(clock)},
  setChips(eventId,chips){
    const item=read(eventId);
-   if(!item||dirty)return;
+   if(!item||item.config.chips===chips)return;
+   if(active&&id===eventId&&dirty){
+    item.config.chips=config.chips=chips;write(item);$('#chips').value=chips;return
+   }
    item.config.chips=chips;
    if(active&&id===eventId){write(item);sync()}
    else{item.version=crypto.randomUUID();localStorage.setItem('clock:'+eventId,JSON.stringify(item))}
@@ -276,4 +279,5 @@ Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=tr
 
 })();{{schedule.js}}
 {{card.js}}
+{{players.js}}
 </script></html>

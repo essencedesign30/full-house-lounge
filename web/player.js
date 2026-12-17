@@ -263,6 +263,7 @@ export function playerView(h,state,a){
  const button=(label,fn,cls='club-link',props={})=>h('button',{type:'button',className:cls,onClick:fn,disabled:state.busy,...props},label);
  const earned=milestones.filter(m=>m[3]).length;
  const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+ const finished=member?.events.filter(t=>t.finishedAt&&t.mine?.attended&&t.rules.kind==='Турнир').reverse()??[];
  const rank=standing?.rank!=null?'№ '+fmt(standing.rank)+' из '+fmt(standing.players):'Пока без места';
  return el('section','player-block',
   el('div','player-banner felt',
@@ -285,6 +286,11 @@ export function playerView(h,state,a){
     el('div','',el('span','eyebrow','ГЛОБАЛЬНЫЙ РЕЙТИНГ'),el('strong','',rank)),
     el('div','',el('span','eyebrow','ОЧКИ'),el('strong','',standing?.points==null?'—':fmt(standing.points)))):
    el('p','muted','Рейтинг недоступен. Обнови расписание на главной.'),
+  finished.length?el('details','info-panel',
+   el('summary','','Мои турниры · '+finished.length+'　Победы · '+finished.filter(t=>t.mine.stats?.place===1).length),
+   ...finished.map(t=>el('div','club-capacity',
+    el('div','event-text',el('strong','',t.rules.name),el('small','muted',new Date(t.startsAt||t.finishedAt).toLocaleDateString('ru-RU',{timeZone:'Europe/Astrakhan'}))),
+    el('div','event-text',el('strong','',t.mine.stats?.place?'Место '+t.mine.stats.place:'Участие'),el('small','muted',t.mine.stats?.points!=null?fmt(t.mine.stats.points)+' очк.':'Очки не указаны'))))):null,
   member?el('p','muted rating-hint','Тестовый рейтинг клуба по сумме очков за завершённые турниры.'):null,
   el('div','club-capacity',el('h2','','Награды'),el('span','',earned+' из '+milestones.length)),
   el('div','medal-list',...milestones.map(([mark,name,hint,got])=>h('div',{key:mark,className:'medal'+(got?' earned':'')},

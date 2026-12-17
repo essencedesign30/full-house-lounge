@@ -2,6 +2,8 @@
 const connected=location.pathname==='/admin'&&location.protocol==='http:';
 const tomorrow=()=>new Date(Date.now()+28*3600000).toISOString().slice(0,10);
 if(connected){
+ window.clubProfiles=[];
+ $('#chips').readOnly=true;$('#chips').title='Сумма по явке и дополнительным фишкам';
  data.events=[];showAll=true;
  $('#day').value=tomorrow();
  const link=document.createElement('a');
@@ -20,6 +22,8 @@ if(connected){
   const res=await fetch('/api/club/manage'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(!res.ok)throw Error(result.message||'Нет доступа к расписанию');
+  window.clubProfiles=result.profiles||[];
+  for(const t of result.events)if(t.chips!=null&&!t.finishedAt)timerBridge.setChips(t.id,t.chips);
   return result.events.filter(t=>t.rules.kind==='Турнир').map(convert);
  }
  function apply(events){
@@ -42,7 +46,7 @@ if(connected){
   stats[3].lastElementChild.innerHTML='Открыта запись<br><b>'+events.filter(e=>!e.s&&e.used<e.cap).length+'</b>';
  }
  async function refreshList(){
-  if(window.cardActive||busy||edit>=0||dlg.open||!$('#desk').hidden)return;
+  if(location.hash==='#players'||window.cardActive||busy||edit>=0||dlg.open||!$('#desk').hidden)return;
   busy=true;
   try{
    const events=await requestClub();
@@ -81,6 +85,7 @@ if(connected){
  removeEvent=i=>{if(confirm('Убрать турнир из расписания мини-аппа?'))publish(data.events[i],'archive')};
  window.clubDesk={requestClub,apply,refreshList};
  apply([]);
- refreshList().then(()=>{if(location.hash==='#timer')openTimer();else window.restoreCard?.()});
+ refreshList().then(()=>{if(location.hash==='#timer')openTimer();else if(location.hash==='#players')showPlayers();else window.restoreCard?.()});
  setInterval(refreshList,4000);
+ setInterval(()=>{if(!$('#desk').hidden&&!location.hash.startsWith('#tv-')&&!document.hidden)requestClub().catch(()=>{})},3500);
 }
