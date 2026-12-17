@@ -308,3 +308,68 @@ test('Pending applications cannot be seated and cancellation frees the seat',asy
  const cancelled=find(await call('/booking',{action:'cancel',eventId:event.id,revision:confirmed.revision}));
  assert.equal(cancelled.mine.position,undefined);
 });
+
+test('Local Telegram journal tracks confirmations, seat changes, first start and personal results',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=async(path:string,body?:unknown)=>{
+  const reply=await api(db,body?'POST':'GET','/api/club'+path,body,auth);
+  assert.equal(reply.status,200,JSON.stringify(reply.body).slice(0,120));
+  return reply.body as any;
+ };
+ const journal=async()=> (await call('/manage/notifications')).messages as {kind:string;body:string;delivery:string}[];
+ const e=draft();
+ const find=(r:any)=>r.events.find((t:any)=>t.id===e.id);
+ const created=find(await call('/manage/event',e));
+ const pending=find(await call('/booking',{eventId:e.id,eventRevision:created.revision,revision:0,action:'register'})).mine;
+ assert.equal((await journal()).length,0);
+ await call('/manage/booking',{action:'confirm',eventId:e.id,id:pending.id,revision:pending.revision});
+ const move={action:'move',eventId:e.id,id:pending.id,table:1,seat:2};
+ await call('/manage/seating',{...move,revision:0});
+ await call('/manage/seating',{...move,revision:1});
+ await call('/manage/seating',{...move,seat:3,revision:2});
+ await call('/manage/start',{eventId:e.id});
+ await call('/manage/start',{eventId:e.id});
+ const rows=await journal();
+ assert.deepEqual(rows.map(r=>r.kind),['start','seat','seat','confirm']);
+ assert.ok(rows.every(r=>r.delivery==='preview'));
+ assert.match(rows[0].body,/Стол 1 · Место 3/);
+ const active=(await call('/manage')).events.find((t:any)=>t.started&&!t.finishedAt&&t.attended===3);
+ const finished=await call('/manage/finish',{eventId:active.id,revision:active.revision,reserved:3,attended:3});
+ const p=finished.events.find((t:any)=>t.id===active.id).players[0];
+ for(const revision of [p.revision,p.revision+1]){
+  await call('/manage/result',{eventId:active.id,id:p.id,revision,stats:sample});
+ }
+ assert.equal((await journal()).length,5);
+ assert.match((await journal())[0].body,/Место · 1/);
+ assert.equal((await api(db,'GET','/api/club/manage/notifications',undefined,createAuth({mode:'dev'}))).status,403);
+});
+
+test('Local delivery targets only the configured private chat and cannot replay previews',async t=>{
+ const {db}=await setup(t,false);
+ const {localTelegram,dispatchOne}=await import('../src/server/local-notifications.ts');
+ const settings=localTelegram({FHL_LOCAL_SEND:'yes',FHL_LOCAL_BOT_TOKEN:'123:fake',FHL_LOCAL_TEST_CHAT:'4455'});
+ assert.equal(settings.target('tg:555'),null);
+ assert.equal(settings.target('guest:123'),null);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const path='/api/club/manage/';
+ const event={...draft(),capacity:2};
+ const response=await api(db,'POST',path+'event',event,auth);
+ const revision=(response.body as any).events.find((e:any)=>e.id===event.id).revision;
+ const guest=(playerId:string)=>api(db,'POST',path+'guest',{playerId,eventId:event.id,revision},auth);
+ await guest('pilot:vera');
+ db.localRecipient=settings.target;
+ await guest('local-demo');
+ let calls=0;
+ const mock:typeof fetch=async(url,options)=>{
+  calls++;assert.match(String(url),/\/sendMessage$/);
+  assert.equal(JSON.parse(String(options?.body)).chat_id,'4455');
+  return Response.json({ok:true});
+ };
+ await dispatchOne(db,settings,mock);
+ await dispatchOne(db,settings,mock);
+ assert.equal(calls,1);
+ const result=await api(db,'GET',path+'notifications',undefined,auth);
+ assert.deepEqual((result.body as any).messages.map((x:any)=>x.delivery),['sent','preview']);
+ assert.ok(!JSON.stringify(result.body).includes('123:fake'));
+});

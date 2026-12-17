@@ -131,6 +131,7 @@ function command(action){
    if(phase==='running'&&v.rest!==!!rows[index].rest)transition=now;
  }
  write({config,index,phase,left,at:now+left,transition});sync()
+ if(action==='go'&&phase==='running'&&v.phase==='ready')window.notifyStart?.(id)
 }
 function sync(){
  config=structuredClone(clock.config);dirty=false;lastPhase=null;
@@ -280,4 +281,5 @@ Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=tr
 })();{{schedule.js}}
 {{card.js}}
 {{players.js}}
+{{notifications.js}}
 </script></html>

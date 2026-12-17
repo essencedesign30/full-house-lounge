@@ -74,3 +74,10 @@ body.inCard #desk[data-tab="3"] #plan{max-height:34vh}
 #cardBody .reserve{position:sticky;top:14px;max-height:75vh;overflow:auto}
 .reserve p,.reserve hr{margin:14px 0}.reserve small{line-height:1.55}
 #cardBody .unseated{width:100%;justify-content:space-between;margin:4px 0;height:auto;overflow-wrap:anywhere}
+#notices{padding:10px 28px 36px}#notices .directory{grid-template-columns:1.35fr 1fr}
+#noticeRows{max-height:58vh;overflow:auto;margin-top:12px}
+.noticeRow{display:flex;width:100%;text-align:left;padding:17px 14px;gap:14px;border-bottom:var(--b);border-radius:0}
+.noticeRow .push{font-size:14px;text-align:right;color:var(--g)}.noticeRow span{overflow-wrap:anywhere}
+.noticeRow.picked{background:#113928;box-shadow:inset 3px 0 #eaba67}
+#noticePreview{margin:18px 0}.bubble{white-space:pre-line;background:#103b2a;border:var(--b);border-radius:15px 15px 15px 2px;padding:20px;line-height:1.7;margin:16px 0;overflow-wrap:anywhere}
+.bubble::first-line{color:var(--g);font-weight:bold}#notices small{line-height:1.5}#notices .empty{padding:22px 4px}

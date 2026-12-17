@@ -34,6 +34,10 @@ export function createSqliteStore(path:string):Store{
    db.exec(readFileSync(new URL('./migrations/007-local-seating.sql',import.meta.url),'utf8'));
    db.prepare('INSERT INTO schema_migrations VALUES (7)').run();
   }
+  if(!db.prepare('SELECT 1 FROM schema_migrations WHERE version=8').get()){
+   db.exec(readFileSync(new URL('./migrations/008-local-notifications.sql',import.meta.url),'utf8'));
+   db.prepare('INSERT INTO schema_migrations VALUES (8)').run();
+  }
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');db.close();throw e;}
  const user=db.prepare('INSERT INTO users(id,role) VALUES (?,?) ON CONFLICT DO NOTHING');

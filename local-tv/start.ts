@@ -1,4 +1,5 @@
-import {readFileSync} from 'node:fs';
+import {localTelegram,dispatchOne} from '../src/server/local-notifications.ts';
+import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createAuth} from '../src/server/auth.ts';
 import {createPreviewServer} from '../src/server/preview.ts';
@@ -8,6 +9,17 @@ import {createRequire} from 'node:module';
 if(process.env.NODE_ENV==='production')throw Error('Local preview only');
 const root=process.cwd();
 const store=createSqliteStore(resolve(process.env.DEV_DB_PATH||'data/dev.sqlite'));
+if(existsSync('local-tv/.env.notifications'))process.loadEnvFile(resolve('local-tv/.env.notifications'));
+const telegram=localTelegram(process.env);
+function startNotifications(){
+ if(!telegram.enabled)return;
+ store.localRecipient=telegram.target;
+ const drain=async()=>{
+  try{await dispatchOne(store,telegram)}catch{console.error('Не удалось обработать очередь уведомлений')}
+  finally{setTimeout(drain,1100).unref()}
+ };
+ setImmediate(()=>void drain())
+}
 const access=resolve(process.env.FHL_TV_ACCESS||'local-tv/runtime/access');
 const require=createRequire(import.meta.url);
 require('./build.cjs');
@@ -32,4 +44,4 @@ const server=createPreviewServer(store,createAuth({mode:'dev',demoManager:true})
  }catch{res.writeHead(503);res.end()}
  return true;
 });
-server.listen(Number(process.env.PORT||8787),'127.0.0.1',()=>console.log('Mini App / · Admin /admin'));
+server.listen(Number(process.env.PORT||8787),'127.0.0.1',()=>{startNotifications();console.log('Mini App / · Admin /admin')});
