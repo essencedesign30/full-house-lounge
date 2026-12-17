@@ -9,7 +9,7 @@ export const templates = [
   description:'Обязательные ставки растут каждые 10 минут. Потренируемся принимать решения с небольшим запасом фишек.',
   stack:10000,lateMinutes:20,levels:['100 / 200','200 / 400','400 / 800','600 / 1 200','1 000 / 2 000'],minutes:10,breaks:'5 минут после третьего уровня',ante:'Без анте',rebuys:'До конца второго уровня',addons:'На первом перерыве'}
 ];
-export type Rules=typeof templates[number]&{coverId?:string};
+export type Rules=typeof templates[number]&{coverId?:string;entryRub?:number;registration?:number;archived?:boolean};
 export type Event={id:string;rules:Rules;startsAt:string;capacity:number;finishedAt:string|null;revision:number};
 export type Registration={id:string;status:'pending'|'confirmed'|'cancelled';attended:boolean;revision:number};
 
@@ -20,7 +20,7 @@ export class ClubError extends Error {
 export function eventTime(event:Event,now:number) {
  const start=Date.parse(event.startsAt);
  const closes=start+event.rules.lateMinutes*60000;
- return {open:!event.finishedAt&&now<closes,started:now>=start,canCheckIn:!event.finishedAt&&now>=start-3600000,closesAt:new Date(closes).toISOString()};
+ return {open:!event.finishedAt&&!event.rules.archived&&!event.rules.registration&&now<closes,started:now>=start,canCheckIn:!event.finishedAt&&now>=start-3600000,closesAt:new Date(closes).toISOString()};
 }
 export function validateEvent(startsAt:unknown,capacity:unknown,reserved:number,now:number){
  if(typeof startsAt!=='string'||!Number.isFinite(Date.parse(startsAt))||new Date(startsAt).toISOString()!==startsAt||Date.parse(startsAt)<=now)
@@ -30,11 +30,11 @@ export function validateEvent(startsAt:unknown,capacity:unknown,reserved:number,
  if(capacity<reserved)throw new ClubError(409,'Лимит меньше числа занятых мест. Сначала проверь заявки.');
 }
 export function changeBooking(event:Event,current:Registration,action:unknown,now:number){
- const {open,canCheckIn}=eventTime(event,now);
+ const {open,canCheckIn,started}=eventTime(event,now);
  const next={...current,revision:current.revision+1};
  if(current.status!=='cancelled'&&!current.attended){
-  if(action==='confirm'&&current.status==='pending'&&(open||canCheckIn))return {...next,status:'confirmed' as const};
-  if(action==='cancel'&&(open||canCheckIn))return {...next,status:'cancelled' as const};
+  if(action==='confirm'&&current.status==='pending'&&(open||canCheckIn||(!started&&!event.finishedAt)))return {...next,status:'confirmed' as const};
+  if(action==='cancel'&&(open||canCheckIn||(!started&&!event.finishedAt)))return {...next,status:'cancelled' as const};
  }
  if(current.status==='confirmed'&&canCheckIn){
   if(action==='attend'&&!current.attended)return {...next,attended:true};

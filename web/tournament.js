@@ -65,7 +65,7 @@ export function coverArt(h){
 
 export function tournamentCard(h,t,state,a,{nearest=false,booking,status,code}){
  const club=state.club, rules=t.rules, r=t.mine;
- const active=!!r&&r.status!=='cancelled', canCancel=active&&!r.attended&&(t.open||t.canCheckIn);
+ const active=!!r&&r.status!=='cancelled', canCancel=active&&!r.attended&&(!t.started||t.open||t.canCheckIn);
  const reserved=t.capacity-t.available,expanded=club.expandedEvent===t.id;
  const now=serverNow(club),start=Date.parse(t.startsAt),close=Date.parse(t.closesAt);
  const started=t.started||now>=start, open=t.open&&now<close;

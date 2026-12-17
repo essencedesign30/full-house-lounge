@@ -29,12 +29,13 @@ async function json(req:IncomingMessage){
  for await(const chunk of req){const b=Buffer.from(chunk);size+=b.length;if(size>16384)throw new Error('BODY_LIMIT');chunks.push(b);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function createPreviewServer(store:Store,auth:Auth=createAuth({mode:'dev'})){
+export function createPreviewServer(store:Store,auth:Auth=createAuth({mode:'dev'}),localRoute?:(req:IncomingMessage,res:ServerResponse)=>Promise<boolean>){
  return createServer(async(req,res)=>{
    try{
      const host=req.headers.host??'';
      if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)){send(res,403,{error:'LOCAL_ONLY'});return;}
      if(req.headers.origin&&req.headers.origin!=='http://'+host){send(res,403,{error:'ORIGIN'});return;}
+     if(auth.demoManager&&localRoute&&await localRoute(req,res))return;
      const path=new URL(req.url??'/','http://'+host).pathname, method=req.method??'GET';
      if(path.startsWith('/api/')){
        let body;

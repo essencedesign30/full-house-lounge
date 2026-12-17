@@ -7,6 +7,7 @@ if (!fs.existsSync('runtime/access')) {
 }
 for (const name of ['admin','tv']) {
   const page = fs.readFileSync(name+'.template.html','utf8')
+    .replace('{{schedule.js}}', () => fs.readFileSync('schedule.js','utf8'))
     .replace('{{render.js}}', () => fs.readFileSync('render.js','utf8'))
     .replace(/{{([\w.]+)}}/g, (_,asset) => {
       if (asset === 'CONTROL_KEY') {

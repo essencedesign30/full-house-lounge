@@ -7,7 +7,7 @@ section{padding:0 20px 28px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,'Times
 @media(max-width:1460px){#app{zoom:.9}}@media(max-width:1320px){#app{zoom:.82}}@media(max-width:1190px){#app{zoom:.74}}@media(max-width:1080px){#app{zoom:.68}}
 </style>
 <div id="app"><aside><div class="brand"><img alt="Фул Хаус Лаундж" src="data:image/jpeg;base64,{{logo.jpg}}"></div><nav></nav><div class="art">A<b>♠</b></div></aside>
-<main><header><b>ФУЛ ХАУС ЛАУНДЖ</b> /　Панель управления<button class="push" onclick="info(7)">@MapPin Москва, Пресненская, 8 @ChevronDown</button><button class="bell" onclick="info(9)" aria-label="Уведомления">@Bell</button><button class="profile" onclick="info(8)">@UserRound <span>Максим<br><small>Владелец</small></span>@ChevronRight</button></header><div class="banner"></div>
+<main><header><b>ФУЛ ХАУС ЛАУНДЖ</b> /　Панель управления<button class="push" onclick="info(7)">@MapPin Астрахань · UTC+4 @ChevronDown</button><button class="bell" onclick="info(9)" aria-label="Уведомления">@Bell</button><button class="profile" onclick="info(8)">@UserRound <span>Максим<br><small>Владелец</small></span>@ChevronRight</button></header><div class="banner"></div>
 <section><h1>Управление турнирами</h1><p class="subtitle">Создание, редактирование и контроль турниров клуба</p><div class="stats"></div>
 <div class="layout"><div><div class="box schedule"><div class="title"><h2>Расписание турниров</h2><button onclick="cal()">@Calendar Календарь</button></div><table><thead><tr><th>Дата и время<th>Турнир<th>Режим<th>Бай-ин<th>Мест<th>Статус<th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="lower"><div class="box"><div class="title"><h3>Шаблоны турниров</h3><button onclick="templates()">Все шаблоны @ArrowRight</button></div><div id="tpl"></div><button class="outline" onclick="template()">@Plus Создать шаблон</button></div>
@@ -48,7 +48,7 @@ function modal(title,html){$('dialog h2').textContent=title;$('#body').innerHTML
 function act(label,fn){return '<button class="outline" onclick="'+fn+'">'+label+'</button>'}
 function info(i){if(!leaveTimer())return;if(i===0)return window.scrollTo(0,0);if(i===1)return cal();if(i===2)return templates();if(i===3)return modes();
 const count=data.events.reduce((n,e)=>n+e.used,0);
-modal(nav[i],[,,,,data.events.map(e=>esc(e.n)+' · '+e.used+' / '+e.cap).join('<br>'),'Программа лояльности ещё не настроена.','Награды игроков появятся после подключения базы клуба.','Фул Хаус Лаундж<br>Москва, Пресненская, 8','Максим · Владелец<br>Полный доступ к управлению турнирами',count+' регистраций в расписании<br>'+data.events.filter(e=>e.cap===e.used).length+' турниров без свободных мест',data.log.map(esc).join('<br>')||'Действий пока нет'][i].replace(/^/,'<p>')+'</p><small>Локальный предпросмотр · Демо-данные</small>')}
+modal(nav[i],[,,,,data.events.map(e=>esc(e.n)+' · '+e.used+' / '+e.cap).join('<br>'),'Программа лояльности ещё не настроена.','Награды игроков появятся после подключения базы клуба.','Фул Хаус Лаундж<br>Астрахань · UTC+4','Максим · Владелец<br>Полный доступ к управлению турнирами',count+' регистраций в расписании<br>'+data.events.filter(e=>e.cap===e.used).length+' турниров без свободных мест',data.log.map(esc).join('<br>')||'Действий пока нет'][i].replace(/^/,'<p>')+'</p><small>Локальный предпросмотр · Демо-данные</small>')}
 function changeMode(){let i=+$('#mode').value;$('#sym').innerHTML=ico[i];if(names.includes($('#name').value))$('#name').value=names[i]}
 function paint(){
 let list=data.events,ix=$('#structure').selectedIndex;
@@ -64,9 +64,9 @@ function toggleMode(i){if(data.on[i]&&data.on.filter(Boolean).length===1)return 
 function manage(i){let e=data.events[i];modal(e.n,'<p>'+date(e.day)+' · '+e.hour+' · '+money(e.fee)+'</p>'+act('Таймер и ТВ-табло','openTimer('+i+')')+act('Редактировать','fill(data.events['+i+'],'+i+')')+act('Создать копию','fill(data.events['+i+'])')+act(e.s?'Открыть регистрацию':'Закрыть регистрацию','switchState('+i+')')+act('Удалить турнир','removeEvent('+i+')'))}
 function switchState(i){let e=data.events[i];if(e.s&&e.used>=e.cap)return alert('Нет свободных мест');e.s=e.s?0:1;dlg.close();save('Статус изменён')}
 function removeEvent(i){if(confirm('Удалить турнир из расписания?')){window.stopDeletedTV?.(data.events[i].id);localStorage.removeItem("clock:"+data.events[i].id);data.events.splice(i,1);dlg.close();resetForm();save('Турнир удалён')}}
-$('#cap').innerHTML=Array.from({length:100},(_,i)=>'<option>'+(i+1)+'</option>').join('');
+$('#cap').innerHTML=Array.from({length:200},(_,i)=>'<option>'+(i+1)+'</option>').join('');
 function fill(e,i=-1){dlg.close();if(!data.on[e.m])return toast('Сначала включите режим');edit=i;state=i<0?0:e.s;for(let k of ['day','hour','cap','fee'])$('#'+k).value=e[k];$('#name').value=e.n;$('#mode').value=e.m;$('#sym').innerHTML=ico[e.m];$('#structure').selectedIndex=e.level;paint();$('#submitBtn').textContent=i<0?'Создать':'Сохранить';$('#name').select()}
-function resetForm(){const m=data.on.indexOf(true);fill({...initial[0],n:names[m],m,fee:5000,cap:9,day:'2027-01-26',hour:'19:00',level:0})}
+function resetForm(){const m=data.on.indexOf(true);fill({...initial[0],n:names[m],m,fee:5000,cap:9,day:connected?tomorrow():'2027-01-26',hour:'19:00',level:0})}
 function draft(){return {n:$('#name').value.trim(),m:+$('#mode').value,fee:+$('#fee').value,day:$('#day').value,hour:$('#hour').value,cap:+$('#cap').value,level:$('#structure').selectedIndex,s:state,used:edit<0?0:data.events[edit].used}}
 f.onsubmit=ev=>{ev.preventDefault();let e=draft();e.id=edit<0?crypto.randomUUID():data.events[edit].id;if(!e.n)return toast('Введите название');if(e.cap<e.used)return toast('Лимит меньше числа регистраций');if(e.cap===e.used)e.s=1;let msg=edit<0?'Турнир создан':'Изменения сохранены';if(edit<0)data.events.push(e);else data.events[edit]=e;data.events.sort((a,b)=>(a.day+a.hour).localeCompare(b.day+b.hour));showAll=true;resetForm();save(msg)};
 function advanced(){modal('Расширенные настройки','<label>Статус<select id="st">'+statusNames.map((s,i)=>'<option '+(i===state?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Структура блайндов<select id="lev">'+$('#structure').innerHTML+'</select></label>'+act('Применить','applyAdvanced()'));$('#lev').selectedIndex=$('#structure').selectedIndex}
@@ -195,7 +195,7 @@ if(tv){
  document.title='ТВ · '+(clock?.config.title||'Турнир')
 }else{
  if(data.events.some(e=>!e.id)){data.events.forEach(e=>e.id??=crypto.randomUUID());localStorage.setItem(key,JSON.stringify(data))}
- if(location.hash==='#timer')openTimer();
+ if(location.hash==='#timer'&&location.pathname!=='/admin')openTimer();
  window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
 }
 setInterval(()=>{if(!active||dirty)return;const s=read(id);if(s?.version!==clock?.version){clock=s;if(!tv&&s){lastVersion=s.version;sync()}}},180);
@@ -262,4 +262,5 @@ function loop(now){
 }
 Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=true;requestAnimationFrame(loop)})
 
-})();</script></html>
+})();{{schedule.js}}
+</script></html>

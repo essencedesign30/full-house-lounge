@@ -165,3 +165,28 @@ test('Countdown keeps whole hours across dates, rounds up and never goes negativ
  assert.deepEqual(countdownParts(now,now),['00','00','00']);
  assert.deepEqual(countdownParts(now-1000,now),['00','00','00']);
 });
+
+test('Local desktop publishes, edits and archives tournaments through the club API',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=(path:string,body?:unknown)=>api(db,body?'POST':'GET','/api/club'+path,body,auth);
+ const event={...draft(),desktop:true,name:'Турнир из панели',entryRub:3456,registration:0,coverId:'ghost-seat'};
+ const path='/manage/event';
+ assert.equal((await api(db,'POST','/api/club'+path,event,createAuth({mode:'dev'}))).status,403);
+ assert.equal((await call(path,{...event,entryRub:-1})).status,400);
+ assert.equal((await call(path,event)).status,200);
+ const lookup=async()=>((await call('')).body as any).events.find((e:any)=>e.id===event.id);
+ const first=await lookup();
+ assert.equal(first.rules.name,event.name);
+ assert.equal(first.announcement.entryRub,3456);
+ assert.equal(first.rules.coverId,event.coverId);
+ assert.equal(first.open,true);
+ const edit={...event,action:'edit',registration:1,revision:first.revision};
+ assert.equal((await call(path,edit)).status,200);
+ assert.equal((await call(path,edit)).status,409);
+ const closed=await lookup();
+ assert.equal(closed.open,false);
+ assert.equal((await call('/booking',{eventId:event.id,action:'register',revision:0,eventRevision:closed.revision})).status,409);
+ assert.equal((await call('/manage/archive',{id:event.id,revision:closed.revision})).status,200);
+ assert.equal(await lookup(),undefined);
+});

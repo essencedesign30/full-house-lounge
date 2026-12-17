@@ -105,7 +105,7 @@ export function clubView(h,state,a){
   const r=t.mine,live=r&&r.status!=='cancelled';
   return div('info-panel',r?div('club-capacity',badge(r),el('span',null,code(r.id))):null,
    live?p(r.attended?'Тестовая отметка доступна в истории.':r.status==='pending'?'Пока управляющий проверяет заявку, место в тестовой группе за тобой.':'При встрече назови управляющему код заявки.'):null,
-   live?(!r.attended&&(t.open||t.canCheckIn)?cancel(t,r):null):t.open&&t.available?
+   live?(!r.attended&&(!t.started||t.open||t.canCheckIn)?cancel(t,r):null):t.open&&t.available?
     btn(r?'Подать заявку повторно':'Подать тестовую заявку',()=>booking(t,r,'register'),'button'):p(t.open?'Свободных мест нет.':'Запись закрыта.'),
    small('Обновить статус',()=>a.loadClub(false)));
  }
@@ -124,9 +124,9 @@ export function clubView(h,state,a){
    !t.canCheckIn?p('Отмечать явку можно за час до начала и до завершения встречи.'):null,
    !t.players.length?p('Заявок пока нет.'):null,
    ...t.players.map(r=>el('section',{className:'info-panel',key:r.id},div('club-capacity',el('strong',null,r.label+' · '+code(r.id)),badge(r)),
-    r.status==='pending'&&(t.open||t.canCheckIn)?btn('Подтвердить заявку',()=>booking(t,r,'confirm'),'button'):null,
+    r.status==='pending'&&(!t.started||t.open||t.canCheckIn)?btn('Подтвердить заявку',()=>booking(t,r,'confirm'),'button'):null,
     r.status==='confirmed'&&t.canCheckIn?btn(r.attended?'Снять отметку явки':'Отметить явку',()=>booking(t,r,r.attended?'undo':'attend'),'button'):null,
-    !r.attended&&(t.open||t.canCheckIn)?cancel(t,r):null)),
+    !r.attended&&(!t.started||t.open||t.canCheckIn)?cancel(t,r):null)),
    small('Обновить участников',()=>a.loadClub(true)),
    t.started?pending(t)||!present?p('Для завершения разбери все заявки и отметь явку.'):
     confirm==='finish'?div('info-panel',p('Участвовали '+present+' из '+t.players.length+'. После завершения список и явка фиксируются. Показатели можно будет исправить.','club-description'),

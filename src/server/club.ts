@@ -88,7 +88,13 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await q('INSERT INTO pilot_audit(id,actor_id,action,event_id,target_id,before_json,after_json,created_at) VALUES (?,?,?,?,?,?,?,?)',
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
-   if(method==='POST'&&path==='/api/club/manage/finish'){
+   if(method==='POST'&&path==='/api/club/manage/archive'&&localManager&&userId===DEV_USER){
+    const event=await eventById(b.id);checkRevision(event.revision);
+    if(event.rules.kind!=='Турнир'||eventTime(event,now).started||await reserved(event.id))
+     throw new ClubError(409,'Удалить можно только будущий турнир без заявок.');
+    await q('UPDATE pilot_events SET rules_json=?,revision=revision+1 WHERE id=?',JSON.stringify({...event.rules,archived:true}),event.id);
+    await audit('archive',event.id,event.id,event,await eventById(event.id));
+   }else if(method==='POST'&&path==='/api/club/manage/finish'){
     const event=await eventById(b.eventId);checkRevision(event.revision);
     if(!eventTime(event,now).started||event.finishedAt)throw new ClubError(409,'Завершить можно только начавшееся событие.');
     if((await q("SELECT id FROM pilot_registrations WHERE event_id=? AND status='pending'",event.id)).length)
@@ -120,6 +126,15 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     if(source)checkRevision(source.revision);
     let rules:Event['rules']|undefined=source?.rules??templates.find(t=>t.id===b.templateId);
     if(!rules)throw new ClubError(400,'Выбери один из шаблонов.');
+    if(b.desktop===true){
+     if(!localManager||userId!==DEV_USER)throw new ClubError(403,'Только для локального пульта.');
+     const template=templates.find(t=>t.id===b.templateId&&t.kind==='Турнир');
+     if(!template||rules.kind!=='Турнир'||typeof b.name!=='string'||!b.name.trim()||b.name.length>45||
+        typeof b.entryRub!=='number'||!Number.isInteger(b.entryRub)||b.entryRub<0||b.entryRub>9999999||
+        typeof b.registration!=='number'||![0,1,2].includes(b.registration))
+      throw new ClubError(400,'Проверь название, взнос и статус турнира.');
+     rules={...template,name:b.name.trim(),entryRub:b.entryRub,registration:b.registration};
+    }
     if(b.coverId!==undefined){
      if(rules.kind!=='Турнир'||typeof b.coverId!=='string'||!['classic','turbo','ghost-seat','mystery-bounty'].includes(b.coverId))
       throw new ClubError(400,'Выбери обложку турнира из каталога.');
@@ -164,11 +179,11 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const scope=admin?"(r.status<>'cancelled' OR r.player_id=?)":'r.player_id=?';
    const regs=await q('SELECT r.*,s.registration_id,s.place,s.knockouts,s.reentries,s.extra_chips,s.points100 FROM pilot_registrations r LEFT JOIN pilot_results s ON r.event_id=s.event_id AND r.id=s.registration_id WHERE '+scope+' ORDER BY r.updated_at',userId);
    const person=(r:Row)=>({...readBooking(r),stats:statsOf(r),label:r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
-   const events=rows.map(readEvent).map(event=>{
+   const events=rows.map(readEvent).filter(e=>!e.rules.archived).map(event=>{
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
     return {...event,...eventTime(event,now),
-     ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:sampleAnnouncement}:{}),
+     ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:event.rules.entryRub==null?sampleAnnouncement:{address:sampleAnnouncement.address,entryRub:event.rules.entryRub,bonuses:[]}}:{}),
      available:event.capacity-Number(tally?.reserved??0),attended:Number(tally?.present??0),mine:mine?person(mine):null,
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
