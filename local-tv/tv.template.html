@@ -1,0 +1,62 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Фул Хаус Лаундж · ТВ</title><style>body{margin:0;background:#000;height:100vh;display:grid;place-items:center;overflow:hidden;color:#f9ddaf;font:20px Arial}canvas{width:min(100vw,177.77778vh)}button,#warn{position:fixed;right:2vw;bottom:2vh;background:#02130e;color:inherit;padding:12px;border:1px solid #957745;border-radius:8px}#warn{top:2vh;bottom:auto}</style><body><canvas width="1920" height="1080"></canvas><div hidden id="warn">Нет связи с Mac</div><script>
+const screen=document.querySelector('canvas'),num=n=>Number(n).toLocaleString('ru-RU'),tv=true,active=true,dirty=false;
+let clock=null,lastBg,loaded=false,offset=0,last=performance.now(),connected=false;
+const serverNow=()=>Date.now()+offset;
+async function poll(){
+ const t=Date.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2300);
+ try{
+ const res=await fetch('/state',{cache:'no-store',signal:controller.signal});
+ if(!res.ok)throw Error();const v=await res.json();
+ offset=v.now-(t+Date.now())/2;clock=v.clock;connected=true;last=performance.now()
+ }catch{}finally{clearTimeout(timeout);setTimeout(poll,330)}
+}
+poll();setInterval(()=>document.querySelector('#warn').hidden=performance.now()-last<4000,500);
+{{render.js}}
+
+
+const duration=row=>row.min*60000;
+function resolve(s,now=serverNow()){
+ let {index,phase,at,left,config,transition}=s;
+ const rows=config.rows;
+ if(phase==='running'){
+  left=at-now;
+  while(left<=0){
+   if(index===rows.length-1){phase='end';left=0;transition=null;break}
+   const was=!!rows[index].rest;
+   index++;
+   transition=was!==!!rows[index].rest?at:null;
+   at+=duration(rows[index]);left=at-now;
+  }
+ }
+ const row=rows[index],seconds=Math.ceil(left/1000),level=rows.slice(0,index+1).filter(r=>!r.rest).length;
+ let until='—',sum=seconds;
+ for(let r of rows.slice(index+1)){if(r.rest){until=sum>=3600?pad(Math.floor(sum/3600))+':'+timeStr(sum%3600):timeStr(sum);break}sum+=r.min*60}
+ return {...s,phase,at,index,left,transition,seconds,level,rest:!!row.rest,row,until};
+}
+const btn=document.createElement('button');btn.id='full';btn.textContent='На весь экран';document.body.append(btn);
+ btn.onclick=screen.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ let hide;document.onpointermove=()=>{btn.style.opacity=1;btn.style.pointerEvents='auto';screen.style.cursor='auto';clearTimeout(hide);hide=setTimeout(()=>{btn.style.opacity=0;btn.style.pointerEvents='none';screen.style.cursor='none'},2300)};document.onpointermove();
+ document.onfullscreenchange=()=>btn.textContent=document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран';
+ const c=screen.getContext('2d');
+function loop(now){
+ requestAnimationFrame(loop);if(!active||!loaded)return;
+ if(!clock){c.fillStyle='black';c.fillRect(0,0,screen.width,screen.height);stamp(c,connected?'Ожидание трансляции':'Подключение к Mac…',screen.width/2,screen.height/2,44);return}
+ let v=resolve(clock);
+ const {phase,index,rest,seconds}=v,theme=v.config.theme;
+ if(lastBg!==theme){makeBackground(theme==='ghost'?ghost:classic);lastBg=theme}
+ const elapsed=(serverNow()-v.transition)/1000,anim=phase==='running'&&elapsed>=0&&elapsed<5.6;
+ const t=anim?4+elapsed:10+(serverNow()%600000)/1000,reverse=!rest,showCards=rest&&theme==='ghost';
+ c.save();c.scale(screen.width/1280,screen.height/720);c.drawImage(base,0,0,1280,720);
+ if(anim){
+  const dark=(showCards?.48*ease((t-5.86)/1.15):.68*ease((t-4)/.68))*(1-ease((t-8.29)/1.21));
+  c.fillStyle='rgba(0,0,0,'+dark+')';c.fillRect(0,0,1280,720);
+ }
+ const visible=anim?ease((t-8.76)/.83):1;
+ if(visible){c.save();c.globalAlpha=visible;information(c,v);c.restore()}
+ let opacity=showCards?1-ease((t-4)/.59)+ease((t-6.67)/.55):1;
+ if(showCards&&anim)deal(c,t);
+ if(opacity){drawSuit(c,true,t,reverse,opacity);drawSuit(c,false,t,reverse,opacity)}
+ if(anim)intermission(c,t,reverse);c.restore()
+}
+Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=true;requestAnimationFrame(loop)})
+</script></body></html>

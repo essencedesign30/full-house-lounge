@@ -1,0 +1,265 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Фул Хаус Лаундж · Управление турнирами</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000b07;color:#fff4db;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color-scheme:dark;--g:#f6d590;--b:1px solid #e8d09429}#app{min-width:1260px;display:grid;grid-template-columns:15.5% auto;min-height:100vh;background:radial-gradient(ellipse at 87% 78%,#002719,transparent 42%),#000b06}button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:9px;transition:.18s}button:hover,tr:hover td{background-color:#edcf8411;color:var(--g)}button:active{transform:translateY(1px)}svg{color:var(--g);width:1.35em;height:1.35em;flex:none;vertical-align:middle}aside{background:linear-gradient(#030f09,#000905);border-right:var(--b);padding:0 14px;position:relative;overflow:hidden}.brand{padding:20px 0;border-bottom:var(--b)}.brand img{display:block;width:85%;max-width:178px;aspect-ratio:1;margin:auto;object-fit:cover;border-radius:50%}aside small{display:block;font-size:14px;color:#ebd5af;letter-spacing:1px;margin:17px 16px 9px}aside button{width:100%;height:44px;justify-content:flex-start;padding-left:19px;gap:15px;position:relative;z-index:1}.red,aside .active{background:linear-gradient(110deg,#a40004,#730002);box-shadow:inset 0 0 0 1px #ef36342b;color:#fff}.red:hover{filter:brightness(1.3);color:white}.art{position:absolute;top:820px;left:79px;transform:rotate(-18deg);color:#bf883e;border:1px solid;width:132px;height:182px;border-radius:10px;padding:12px;font:26px Georgia;background:#060e09;box-shadow:-25px 20px 0 -1px #060e09,-25px 20px #815723,-50px 40px 0 -1px #060e09,-50px 40px #734b1b;mask-image:linear-gradient(black,transparent)}.art b{display:block;text-align:center;font-size:70px}main{min-width:0;position:relative;isolation:isolate}header,.row,.title,.stat{display:flex;align-items:center;gap:12px}header{height:68px;border-bottom:var(--b);background:#020f09;padding:0 26px;gap:20px}header b{font-size:15px}.push{margin-left:auto}header button{height:40px;padding:0 12px;border:var(--b)}header .push{min-width:254px;justify-content:space-between;border-color:#967342;font-size:14px}.bell{position:relative}.bell:after{content:'';position:absolute;right:6px;top:4px;background:red;width:7px;height:7px;border-radius:50%}.profile{border:none;border-left:var(--b);border-radius:0;text-align:left;gap:12px}.profile svg:first-child{width:40px;height:40px;border:var(--b);padding:8px;border-radius:50%}small{color:#d8bf99;font-size:13px}.banner{position:absolute;z-index:-1;right:0;top:68px;width:55%;height:211px;background:url(data:image/png;base64,{{banner.png}}) center -16px/100% 100% no-repeat;mask-image:linear-gradient(to right,transparent,#000 17%),linear-gradient(black 63%,transparent 94%);mask-composite:intersect}
+section{padding:0 20px 28px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,'Times New Roman',serif;color:#ffedc8}h1{font-size:clamp(42px,3.18vw,55px);padding:21px 5px 9px;letter-spacing:-.7px}p{line-height:1.5}.subtitle{font-size:19px;padding:0 5px 25px;color:#f5e1be}.stats,.layout,.lower,.two{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,1fr);width:85%;margin-bottom:18px}.box,.stat,dialog{background:linear-gradient(118deg,#02170ef5,#010c08f7);border:var(--b);border-radius:15px;box-shadow:0 5px 16px #0002,inset 0 1px #fff1}.stat{height:96px;padding:0 7%;gap:7%;font-size:15px}.stat svg{height:57px;width:57px;border:var(--b);border-radius:14px;padding:12px;filter:drop-shadow(0 0 7px #d4942b55)}.stat b{display:inline-block;font-size:32px;margin:5px 5px 0 0;vertical-align:middle}.stat em{font-style:normal;color:#74e979;font-size:17px}.layout{grid-template-columns:minmax(0,1fr) 27%;align-items:start;gap:18px}.box{padding:16px}.title{justify-content:space-between;min-height:30px}.title button{color:var(--g);font-size:14px;gap:6px;padding:5px}.title button svg{width:18px}h2{font-size:29px}h3{font-size:18px}.schedule{min-height:331px;background:linear-gradient(140deg,#01190f,#010905 62%)}table{width:100%;border-collapse:collapse;white-space:nowrap;margin:15px 0 5px;font-size:15px}th,td{text-align:left;border-bottom:var(--b);padding:0 6px;height:50px}th{height:44px;color:#f1d7ae;font-weight:400;border-top:var(--b)}td:nth-child(2){max-width:14vw;overflow:hidden;text-overflow:ellipsis}td button{padding:4px}td:last-child{padding:0}.tag,.status{display:inline-flex;align-items:center;gap:6px;border-radius:20px;font-size:14px;padding:4px 10px}.tag{color:#f5db88;border:1px solid #c9ab4e50;background:#5c591124}.m1{color:#ff6963;border-color:#852d27;background:#46040042}.m2{color:#dab5ff;background:#32184175;border-color:#543568}.tag svg{color:inherit}.status{background:#084520;color:#dcffb8;min-width:110px;justify-content:center}.s1{background:#292c28;color:#eee}.s2{background:#382a0c;color:#ffe4a3}.lower{margin-top:16px;grid-template-columns:1.15fr 1.03fr 1fr}.lower .box{padding:14px;min-width:0}.lower .title button{font-size:13px;padding:0;gap:2px}.item{display:flex;align-items:center;gap:9px;border-bottom:var(--b);min-height:49px;font-size:14px}.item>svg{width:37px;height:37px;padding:7px;border:var(--b);border-radius:10px}.item button{font-size:14px;text-align:left}.item button:first-of-type{justify-content:start}.item span{flex:1}.item small{display:block}.modes .item{height:62px}.switch{width:42px;height:23px;border-radius:15px;background:#405049;padding:3px;flex:none}.switch:before{content:'';width:17px;height:17px;border-radius:50%;background:#fff3d3;transition:.2s}.switch.on{background:#00753a}.on:before{transform:translateX(19px)}.outline,.red{width:100%;height:46px;font-weight:600}.outline{border:1px solid #cfab67;color:#ffde9d;font-size:15px;margin-top:13px}.lower .outline{height:40px}.lower table{font-size:13px;margin:6px 0}.lower td,.lower th{height:34px;padding:0 3px}.lower select{font-size:14px;height:35px;margin-top:10px}label{display:block;font-size:14px;margin-top:14px}input,select{margin-top:5px;background:#03110b;width:100%;height:40px;border:var(--b);border-radius:8px;padding:0 10px;font-size:16px;min-width:0}input:focus,select:focus{outline:1px solid #daa952}.two{grid-template-columns:1fr 1fr;gap:12px}.two>*{min-width:0}form .red:last-child{margin-top:20px;font-size:18px;height:50px}form.box{background:#000a06ef;border-color:#d2af6759}.red svg{color:inherit}.field{position:relative}.field svg{position:absolute;left:12px;top:15px}.field select{padding-left:42px}dialog{color:inherit;width:475px;padding:22px;background:#04170f;max-height:85vh}dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}dialog .item{justify-content:space-between}dialog p{margin:15px 0}dialog button{padding:8px}#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#12432a;border:var(--b);padding:14px 22px;border-radius:10px;z-index:5}#toast:empty{display:none}.dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:15px}.dates button{height:40px}.dates .marked{background:#146335}hr{border:0;border-bottom:var(--b)}@media(max-width:1460px){#app{zoom:.9}}@media(max-width:1320px){#app{zoom:.82}}@media(max-width:1180px){#app{zoom:.74}}@media(max-width:1060px){#app{zoom:.68}}
+
+.stat{padding:0 12px;gap:12px}.stat b{white-space:nowrap;font-size:30px;letter-spacing:-.7px}.lower .title{gap:6px;white-space:nowrap}.lower h3{font-size:16px;letter-spacing:-.4px}.lower .title button{font-size:12px}.lower .title button svg{width:14px}.lower .item{gap:6px}.lower .box:last-child .title button svg{width:18px}.switch{justify-content:flex-start!important}h1{font-size:44px}#app{min-width:1450px}body{font-family:Arial,sans-serif}.stat:first-child{cursor:pointer}.stat:first-child:hover{border-color:#ad8c52}
+@media(max-width:1460px){#app{zoom:.9}}@media(max-width:1320px){#app{zoom:.82}}@media(max-width:1190px){#app{zoom:.74}}@media(max-width:1080px){#app{zoom:.68}}
+</style>
+<div id="app"><aside><div class="brand"><img alt="Фул Хаус Лаундж" src="data:image/jpeg;base64,{{logo.jpg}}"></div><nav></nav><div class="art">A<b>♠</b></div></aside>
+<main><header><b>ФУЛ ХАУС ЛАУНДЖ</b> /　Панель управления<button class="push" onclick="info(7)">@MapPin Москва, Пресненская, 8 @ChevronDown</button><button class="bell" onclick="info(9)" aria-label="Уведомления">@Bell</button><button class="profile" onclick="info(8)">@UserRound <span>Максим<br><small>Владелец</small></span>@ChevronRight</button></header><div class="banner"></div>
+<section><h1>Управление турнирами</h1><p class="subtitle">Создание, редактирование и контроль турниров клуба</p><div class="stats"></div>
+<div class="layout"><div><div class="box schedule"><div class="title"><h2>Расписание турниров</h2><button onclick="cal()">@Calendar Календарь</button></div><table><thead><tr><th>Дата и время<th>Турнир<th>Режим<th>Бай-ин<th>Мест<th>Статус<th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="lower"><div class="box"><div class="title"><h3>Шаблоны турниров</h3><button onclick="templates()">Все шаблоны @ArrowRight</button></div><div id="tpl"></div><button class="outline" onclick="template()">@Plus Создать шаблон</button></div>
+<div class="box modes"><div class="title"><h3>Режимы клуба</h3><button onclick="modes()">Настроить @ArrowRight</button></div><div id="modes"></div></div>
+<div class="box"><div class="title"><h3>Таймеры / Блайнды</h3><button title="Управление таймером" onclick="openTimer()">@Pencil</button></div><select id="structure" aria-label="Структура" onchange="paint()"><option>Стандартная (20 мин)</option><option>Турбо (10 мин)</option></select><div id="levels"></div></div></div></div>
+<form class="box" id="create"><button class="red" type="button" onclick="resetForm()">@Plus Создать турнир</button><label>Название<input id="name" required maxlength="45" value="Классический холдем"></label><label>Режим<div class="field"><span id="sym"></span><select id="mode" onchange="changeMode()"></select></div></label>
+<div class="two"><label>Дата<input type="date" id="day" required value="2027-01-26"></label><label>Время<input type="time" required id="hour" value="19:00"></label></div>
+<div class="two"><label>Бай-ин<input type="number" min="0" max="9999999" required id="fee" value="5000"></label><label>Лимит мест<select id="cap"></select></label></div>
+<button class="outline" type="button" onclick="advanced()">@Settings Расширенные настройки</button><button class="red" id="submitBtn">Создать</button></form></div></section><style>
+[hidden]{display:none!important}#desk{padding:24px 28px}#desk h1{padding:0;font-size:39px}#desk .title{margin-bottom:18px}#desk .box{padding:20px}#desk button{height:40px;padding:0 12px;border:var(--b);font-size:15px;color:var(--g)}#desk .red{width:auto;color:white;padding:0 20px;height:46px}#desk button:disabled{opacity:.42;cursor:default}#desk .red svg{color:white}#desk select{margin:0}#desk button svg{width:18px}#desk .stage{display:grid;grid-template-columns:1.28fr 1fr;gap:20px;align-items:start}#desk h2{font-size:25px}#desk .row{gap:9px}#desk .intro{height:86px;margin-bottom:20px;display:flex;align-items:center;gap:20px}#pick{flex:1;max-width:560px}#desk canvas{width:100%;display:block;aspect-ratio:16/9;border-radius:10px;border:var(--b);background:black}#desk .control{margin:18px 0 0}#desk #go{flex:1}#desk #readout{font:600 36px Arial;font-variant-numeric:tabular-nums}#desk .config{margin-top:18px}#desk .config label{margin:0}#desk .config input{margin:0}#desk #showAnte{width:17px;height:17px;accent-color:#ad0000}#desk .config .row{margin-top:16px}#desk #chips{width:145px}#desk #theme{width:170px}#desk .r{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr .8fr 90px;gap:6px;align-items:center;padding:8px 0;border-bottom:var(--b);font-size:14px}#desk .r button{padding:0 4px;height:30px;border:0}#desk .r input{height:36px;margin:0;padding:0 5px;text-align:center;font-size:15px}#desk .r input::-webkit-inner-spin-button{appearance:none}#desk .r span{text-align:center}#desk .current{background:#11533277;box-shadow:-8px 0 #11533277,8px 0 #11533277}#desk .breakrow{color:var(--g)}#desk .r small{font-size:14px;text-align:center}#desk .meta{margin:18px 0;color:#edd09e;font-size:15px}#desk .saved{padding-top:18px;border-top:var(--b);margin-top:20px}#desk #note{color:#66dc98}#desk #note.dirty{color:#ffcb77}#desk #note{font-size:14px}#desk #plan{max-height:48vh;overflow:auto;padding:0 9px;margin:0 -9px}#desk .outline{width:auto;margin:0}#desk #live{color:#75dfa1}#desk #stageName{margin-left:8px}#desk .intro>b{font-size:18px}#desk .title button{margin:0}#desk #settings .row{flex-wrap:wrap}#desk .config .row>label:last-child{margin-left:auto}#desk #cancelEd{border:none}#desk .config .row>label{display:flex;align-items:center;gap:8px}body.tv{background:black;display:grid;place-items:center;height:100dvh;overflow:hidden}body.tv #app{display:none}body.tv canvas{width:min(100vw,177.77778dvh);display:block;cursor:none}body.tv #full{position:fixed;bottom:18px;right:18px;background:#020d09e0;border:var(--b);padding:12px;transition:opacity .3s}#desk .intro small{margin-left:auto}aside .art{top:872px}
+</style>
+<section hidden id="desk">
+<div class="title"><h1>Таймер и ТВ-табло</h1><button id="leave">@ChevronRight К турнирам</button></div>
+<div class="box intro"><b>Турнир</b><select id="pick" aria-label="Турнир"></select><small id="detail"></small><button class="red" id="launch">@Monitor Открыть ТВ-табло</button></div>
+<div class="box row" id="broadcast" style="margin-bottom:16px;padding:12px 18px">@Monitor <b>ТВ по сети</b><a id="address" style="color:var(--g)" target="_blank" rel="noopener"></a><button id="copyTV" title="Скопировать ссылку">@Copy</button><span class="push" id="message" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button class="red" id="castBtn">На ТВ</button><button id="stopTV" hidden>Остановить показ</button></div><div class="stage"><div><div class="box"><div class="title"><h2>Предпросмотр</h2><span id="live"></span></div>
+<canvas id="preview" width="1280" height="720"></canvas>
+<div class="row control"><b id="readout"></b><span id="stageName"></span><button class="push" id="back" title="Предыдущий этап">@SkipBack</button><button id="go" class="red"></button><button id="next" title="Следующий этап">@SkipForward</button><button id="reset" title="Сбросить таймер">@RotateCcw</button></div></div>
+<div class="box config"><h2>Оформление табло</h2><div class="row"><label>Фон <select id="theme"><option value="classic">Классика</option><option value="ghost">Призрак</option></select></label><label>Фишек в игре <input type="number" id="chips" min="0" max="999999999" required></label><label><input id="showAnte" type="checkbox">Показывать анте</label></div></div></div>
+<div class="box" id="settings"><div class="title"><h2>Структура турнира</h2><button id="preset">@Layers Шаблоны</button></div>
+<div class="r"><small>Этап</small><small>SB</small><small>BB</small><small>Анте</small><small>Мин.</small></div>
+<div id="plan"></div><div class="row" style="margin-top:16px"><button id="add">@Plus Уровень</button><button id="rest">@Plus Перерыв</button></div><div class="meta" id="summary"></div>
+<div class="row saved"><span id="note"></span><button id="cancelEd" class="push">Отменить</button><button class="red" id="commit">@Save Сохранить</button></div>
+<p style="margin-top:15px"><small id="hint"></small></p></div></div></section>
+</main></div>
+<dialog><div class="title"><h2></h2><button onclick="dlg.close()" aria-label="Закрыть">@X</button></div><div id="body"></div></dialog><div id="toast" role="status"></div>
+<script>
+const icons={"CalendarDays":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/></svg>","Calendar":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/></svg>","Layers":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>","Spade":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 18v4\"/><path d=\"M2 14.499a5.5 5.5 0 0 0 9.591 3.675.6.6 0 0 1 .818.001A5.5 5.5 0 0 0 22 14.5c0-2.29-1.5-4-3-5.5l-5.492-5.312a2 2 0 0 0-3-.02L5 8.999c-1.5 1.5-3 3.2-3 5.5\"/></svg>","Users":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg>","Gem":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.5 3 8 9l4 13 4-13-2.5-6\"/><path d=\"M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z\"/><path d=\"M2 9h20\"/></svg>","Trophy":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978\"/><path d=\"M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978\"/><path d=\"M18 9h1.5a1 1 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/><path d=\"M6 9H4.5a1 1 0 0 1 0-5H6\"/></svg>","Landmark":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 18v-7\"/><path d=\"M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/></svg>","ShieldCheck":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/></svg>","Bell":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg>","ClipboardList":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/></svg>","MapPin":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>","ChevronDown":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg>","ChevronRight":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 18 6-6-6-6\"/></svg>","UserRound":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/></svg>","Coins":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/></svg>","Plus":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>","Settings":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>","Pencil":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/></svg>","Copy":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>","Crosshair":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\"/><line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\"/></svg>","Ghost":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 10h.01\"/><path d=\"M15 10h.01\"/><path d=\"M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z\"/></svg>","ArrowRight":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg>","Ellipsis":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/></svg>","Trash2":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/></svg>","X":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>","Clock":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>","Monitor":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/></svg>","Play":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/></svg>","Pause":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/></svg>","SkipForward":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 4v16\"/><path d=\"M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z\"/></svg>","SkipBack":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z\"/><path d=\"M3 20V4\"/></svg>","RotateCcw":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/></svg>","Save":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/></svg>","ArrowUp":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg>","ArrowDown":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/></svg>","Check":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>","CalendarRange":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M3 10h18\"/><path d=\"M8 2v4\"/><path d=\"M17 14h-6\"/><path d=\"M13 18H7\"/><path d=\"M7 14h.01\"/><path d=\"M17 18h.01\"/></svg>"},$=q=>document.querySelector(q),dlg=$('dialog'),key='fhl-admin-preview1',names=['Классический холдем','Мистическое Баунти','Призрак за столом'],short=['Холдем','Баунти','Призрак'],ico=['Spade','Crosshair','Ghost'].map(k=>icons[k]),statusNames=['Регистрация','Закрыта','Запланирован'],nav=['Турниры','Расписание','Шаблоны','Режимы','Игроки','Лояльность','Достижения','Клуб','Роли и доступ','Уведомления','Логи действий'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),num=n=>Number(n).toLocaleString('ru-RU'),date=d=>new Date(d+'T12:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'}).replace(/^./,x=>x.toUpperCase()),money=n=>num(n)+' ₽';
+document.body.querySelectorAll('#app,dialog').forEach(el=>el.innerHTML=el.innerHTML.replace(/@([A-Za-z]+)/g,(_,k)=>icons[k]));
+const f=$('#create');const buttons=['CalendarDays','Calendar','Layers','Spade','Users','Gem','Trophy','Landmark','ShieldCheck','Bell','ClipboardList'];
+$('nav').innerHTML=nav.map((v,i)=>(i===0?'<small>УПРАВЛЕНИЕ</small>':i===7?'<hr><small>НАСТРОЙКИ</small>':'')+'<button class="'+(i?'':'active')+'" onclick="info('+i+')">'+icons[buttons[i]]+v+'</button>').join('');
+const initial=[0,1,2,0].map((m,i)=>({m,n:names[m],day:['2027-01-26','2027-01-27','2027-01-28','2027-02-02'][i],hour:i===1?'18:00':'19:00',fee:[5000,10000,7000,5000][i],used:[6,4,9,0][i],cap:9,s:[0,0,1,2][i],level:0}));
+let data={events:[...initial,{...initial[1],day:"2027-02-05",cap:27,used:18}],templates:['Классика (стандарт)','Баунти (основной)','Призрак (клубный)'].map((title,i)=>({...initial[i],title})),on:[true,true,true],log:[],levels:[[[100,200,0],[200,400,0],[300,600,100]],[[100,200,0],[300,600,100],[500,1000,200]]]};
+try{data=JSON.parse(localStorage.getItem(key))||data}catch{}
+let showAll=data.events.length>5||data.log.some(s=>s.includes("Турнир создан")),edit=-1,state=0,timer;
+function toast(s){$('#toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2500)}
+function save(s){data.log.unshift(new Date().toLocaleTimeString('ru-RU')+' · '+s);try{localStorage.setItem(key,JSON.stringify(data))}catch{s+=' · Только до перезагрузки'}paint();toast(s)}
+function modal(title,html){$('dialog h2').textContent=title;$('#body').innerHTML=html;dlg.showModal()}
+function act(label,fn){return '<button class="outline" onclick="'+fn+'">'+label+'</button>'}
+function info(i){if(!leaveTimer())return;if(i===0)return window.scrollTo(0,0);if(i===1)return cal();if(i===2)return templates();if(i===3)return modes();
+const count=data.events.reduce((n,e)=>n+e.used,0);
+modal(nav[i],[,,,,data.events.map(e=>esc(e.n)+' · '+e.used+' / '+e.cap).join('<br>'),'Программа лояльности ещё не настроена.','Награды игроков появятся после подключения базы клуба.','Фул Хаус Лаундж<br>Москва, Пресненская, 8','Максим · Владелец<br>Полный доступ к управлению турнирами',count+' регистраций в расписании<br>'+data.events.filter(e=>e.cap===e.used).length+' турниров без свободных мест',data.log.map(esc).join('<br>')||'Действий пока нет'][i].replace(/^/,'<p>')+'</p><small>Локальный предпросмотр · Демо-данные</small>')}
+function changeMode(){let i=+$('#mode').value;$('#sym').innerHTML=ico[i];if(names.includes($('#name').value))$('#name').value=names[i]}
+function paint(){
+let list=data.events,ix=$('#structure').selectedIndex;
+$('.stats').innerHTML=[['CalendarDays','Запланировано',list.length,'турниров'],['Users','Регистраций',list.reduce((a,e)=>a+e.used,0),'<em>↑ +12%</em>'],['Coins','Призовой фонд','850 000 ₽',''],['Trophy','Завершено (мес.)',16,'<em>↑ +6%</em>']].map(([k,l,n,r])=>'<div class="stat">'+icons[k]+'<div>'+l+'<br><b>'+n+'</b> '+r+'</div></div>').join('');
+$('.stat').onclick=()=>modal('Все турниры',list.map((e,i)=>act(date(e.day)+' · '+esc(e.n),'manage('+i+')')).join(''));
+$('#rows').innerHTML=list.slice(0,showAll?undefined:4).map((e,i)=>'<tr><td>'+date(e.day)+' · '+e.hour+'<td title="'+esc(e.n)+'">'+esc(e.n)+'<td><span class="tag m'+e.m+'">'+ico[e.m]+short[e.m]+'</span><td>'+money(e.fee)+'<td>'+e.used+' / '+e.cap+'<td><span class="status s'+e.s+'">'+statusNames[e.s]+'</span><td><button aria-label="Действия" onclick="manage('+i+')">'+icons.Ellipsis+'</button></tr>').join('')||'<tr><td colspan="7">Нет турниров</td></tr>';
+$('#tpl').innerHTML=data.templates.slice(0,3).map((e,i)=>'<div class="item">'+icons.Layers+'<button onclick="fill(data.templates['+i+'])">'+esc(e.title)+'</button><button class="push" title="Изменить" onclick="template('+i+')">'+icons.Pencil+'</button><button title="Копировать" onclick="template('+i+',true)">'+icons.Copy+'</button></div>').join('');
+$('#modes').innerHTML=modeList();let prev=$('#mode').value;$('#mode').innerHTML=short.map((n,i)=>'<option value="'+i+'" '+(data.on[i]?'':'disabled')+'>'+n+'</option>').join('');$('#mode').value=data.on[prev]?prev:data.on.indexOf(true);changeMode();
+$('#levels').innerHTML='<table><tr><th>Уровень<th>Блайнды<th>Анте<th>Время</tr>'+data.levels[ix].map(([a,b,d],j)=>'<tr><td>'+(j+1)+'<td>'+a+' / '+b+'<td>'+(d||'–')+'<td>'+(ix?10:20)+' мин</tr>').join('')+'</table>'}
+function modeList(){return names.map((n,i)=>'<div class="item">'+ico[i]+'<span>'+n+'<small>'+(data.on[i]?'Активен':'Выключен')+'</small></span><button aria-label="'+n+'" role="switch" aria-checked="'+data.on[i]+'" class="switch '+(data.on[i]?'on':'')+'" onclick="toggleMode('+i+')"></button></div>').join('')}
+function modes(){modal('Режимы клуба',modeList())}
+function toggleMode(i){if(data.on[i]&&data.on.filter(Boolean).length===1)return alert('Оставьте хотя бы один режим');data.on[i]=!data.on[i];save('Режимы обновлены');if(dlg.open)modes()}
+function manage(i){let e=data.events[i];modal(e.n,'<p>'+date(e.day)+' · '+e.hour+' · '+money(e.fee)+'</p>'+act('Таймер и ТВ-табло','openTimer('+i+')')+act('Редактировать','fill(data.events['+i+'],'+i+')')+act('Создать копию','fill(data.events['+i+'])')+act(e.s?'Открыть регистрацию':'Закрыть регистрацию','switchState('+i+')')+act('Удалить турнир','removeEvent('+i+')'))}
+function switchState(i){let e=data.events[i];if(e.s&&e.used>=e.cap)return alert('Нет свободных мест');e.s=e.s?0:1;dlg.close();save('Статус изменён')}
+function removeEvent(i){if(confirm('Удалить турнир из расписания?')){window.stopDeletedTV?.(data.events[i].id);localStorage.removeItem("clock:"+data.events[i].id);data.events.splice(i,1);dlg.close();resetForm();save('Турнир удалён')}}
+$('#cap').innerHTML=Array.from({length:100},(_,i)=>'<option>'+(i+1)+'</option>').join('');
+function fill(e,i=-1){dlg.close();if(!data.on[e.m])return toast('Сначала включите режим');edit=i;state=i<0?0:e.s;for(let k of ['day','hour','cap','fee'])$('#'+k).value=e[k];$('#name').value=e.n;$('#mode').value=e.m;$('#sym').innerHTML=ico[e.m];$('#structure').selectedIndex=e.level;paint();$('#submitBtn').textContent=i<0?'Создать':'Сохранить';$('#name').select()}
+function resetForm(){const m=data.on.indexOf(true);fill({...initial[0],n:names[m],m,fee:5000,cap:9,day:'2027-01-26',hour:'19:00',level:0})}
+function draft(){return {n:$('#name').value.trim(),m:+$('#mode').value,fee:+$('#fee').value,day:$('#day').value,hour:$('#hour').value,cap:+$('#cap').value,level:$('#structure').selectedIndex,s:state,used:edit<0?0:data.events[edit].used}}
+f.onsubmit=ev=>{ev.preventDefault();let e=draft();e.id=edit<0?crypto.randomUUID():data.events[edit].id;if(!e.n)return toast('Введите название');if(e.cap<e.used)return toast('Лимит меньше числа регистраций');if(e.cap===e.used)e.s=1;let msg=edit<0?'Турнир создан':'Изменения сохранены';if(edit<0)data.events.push(e);else data.events[edit]=e;data.events.sort((a,b)=>(a.day+a.hour).localeCompare(b.day+b.hour));showAll=true;resetForm();save(msg)};
+function advanced(){modal('Расширенные настройки','<label>Статус<select id="st">'+statusNames.map((s,i)=>'<option '+(i===state?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Структура блайндов<select id="lev">'+$('#structure').innerHTML+'</select></label>'+act('Применить','applyAdvanced()'));$('#lev').selectedIndex=$('#structure').selectedIndex}
+function applyAdvanced(){state=$('#st').selectedIndex;$('#structure').selectedIndex=$('#lev').selectedIndex;dlg.close();paint()}
+function templates(){modal('Шаблоны турниров',data.templates.map((e,i)=>'<div class="item"><button onclick="fill(data.templates['+i+'])">'+esc(e.title)+'</button><button onclick="template('+i+')">'+icons.Pencil+'</button></div>').join('')+act('Создать из текущей формы','template()'))}
+function template(i=-1,copy=false){if(i<0&&!f.reportValidity())return;modal('Шаблон турнира','<label>Название<input id="tn" maxlength="35" value="'+esc(i<0?draft().n:data.templates[i].title+(copy?' копия':''))+'"></label>'+act('Сохранить','storeTpl('+i+','+copy+')'))}
+function storeTpl(i,copy){let title=$('#tn').value.trim();if(!title)return;let e={...(i<0?draft():data.templates[i]),title};if(copy||i<0)data.templates.unshift(e);else data.templates[i]=e;dlg.close();save('Шаблон сохранён')}
+function levels(){let i=$('#structure').selectedIndex;modal('Структура блайндов','<p>Малый блайнд / Большой блайнд / Анте</p><form id="bl">'+data.levels[i].map(row=>'<div class="row">'+row.map(v=>'<input type="number" min="0" max="99999" required value="'+v+'">').join('')+'</div>').join('')+'<button class="outline">Сохранить</button></form>');$('#bl').onsubmit=e=>{e.preventDefault();let v=[...$('#bl').querySelectorAll('input')].map(x=>+x.value),rows=[v.slice(0,3),v.slice(3,6),v.slice(6)];if(rows.some(([a,b])=>!a||a>b))return alert('Проверьте значения блайндов');data.levels[i]=rows;dlg.close();save('Блайнды сохранены')}}
+function cal(d=$('#day').value||'2027-01-26'){let dt=new Date(d.slice(0,7)+'-01T12:00'),m=dt.getMonth(),y=dt.getFullYear(),str='<div class="dates">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')+'<span></span>'.repeat((dt.getDay()+6)%7);
+for(let j=1;j<=new Date(y,m+1,0).getDate();j++){let v=d.slice(0,7)+'-'+String(j).padStart(2,'0');str+='<button class="'+(data.events.some(e=>e.day===v)?'marked':'')+'" data-date="'+v+'" onclick="chooseDay(this.dataset.date)">'+j+'</button>'}
+modal(dt.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}),str+'</div><div class="row">'+act('←','moveMonth('+y+','+(m-1)+')')+act('→','moveMonth('+y+','+(m+1)+')')+'</div>')}
+function moveMonth(y,m){let d=new Date(y,m,1);cal(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01')}
+function chooseDay(d){$('#day').value=d;modal(date(d),data.events.map((e,i)=>e.day===d?act(e.hour+' · '+esc(e.n),'manage('+i+')'):'').join('')+act('Выбрать дату для формы','dlg.close()'))}
+$('#cap').value=9;paint()
+
+;(()=>{
+{{render.js}}
+
+
+const tv=location.hash.startsWith('#tv-'),desk=$('#desk'),pick=$('#pick'),plan=$('#plan'),preview=$('#preview'),screen=tv?document.createElement('canvas'):preview;
+let active=tv,id=location.hash.slice(4),clock,config,dirty=false,loaded=false,lastBg,lastVersion='',lastPhase,frame=0;
+const read=id=>JSON.parse(localStorage.getItem('clock:'+id)||'null'),selected=()=>data.events.find(e=>e.id===id);
+const clean=()=>!dirty||confirm('Отменить несохранённые изменения?');
+const duration=row=>row.min*60000;
+function defaults(ix){
+ const list=data.levels[ix].map(([sb,bb,ante])=>({sb,bb,ante,min:ix?10:20}));
+ return [...list,{rest:true,min:10},...[400,500,600].map(sb=>({sb,bb:sb*2,ante:sb*2,min:ix?10:20}))];
+}
+function fresh(cfg){return {config:cfg,index:0,phase:'ready',left:duration(cfg.rows[0]),at:0}}
+function write(s){s.version=crypto.randomUUID();localStorage.setItem('clock:'+id,JSON.stringify(s));clock=s;lastVersion=s.version;window.pushTV?.()}
+function resolve(s,now=Date.now()){
+ let {index,phase,at,left,config,transition}=s;
+ const rows=config.rows;
+ if(phase==='running'){
+  left=at-now;
+  while(left<=0){
+   if(index===rows.length-1){phase='end';left=0;transition=null;break}
+   const was=!!rows[index].rest;
+   index++;
+   transition=was!==!!rows[index].rest?at:null;
+   at+=duration(rows[index]);left=at-now;
+  }
+ }
+ const row=rows[index],seconds=Math.ceil(left/1000),level=rows.slice(0,index+1).filter(r=>!r.rest).length;
+ let until='—',sum=seconds;
+ for(let r of rows.slice(index+1)){if(r.rest){until=sum>=3600?pad(Math.floor(sum/3600))+':'+timeStr(sum%3600):timeStr(sum);break}sum+=r.min*60}
+ return {...s,phase,at,index,left,transition,seconds,level,rest:!!row.rest,row,until};
+}
+function command(action){
+ if(dirty)return toast('Сохраните или отмените изменения');
+ let v=resolve(read(id)),{index,phase,left,config}=v;
+ const now=Date.now(),rows=config.rows;let transition=null;
+ if(action==='reset'){if(!confirm('Сбросить отсчёт до начала турнира?'))return;write(fresh(config));sync();return}
+ if(action==='go'){
+   if(phase==='end')return;
+   phase=phase==='running'?'paused':'running';
+ }else{
+   index+=action==='next'?1:-1;
+   if(index<0||index>=rows.length)return;
+   left=duration(rows[index]);
+   if(phase==='end')phase='paused';
+   if(phase==='running'&&v.rest!==!!rows[index].rest)transition=now;
+ }
+ write({config,index,phase,left,at:now+left,transition});sync()
+}
+function sync(){
+ config=structuredClone(clock.config);dirty=false;lastPhase=null;
+ $('#theme').value=config.theme;$('#chips').value=config.chips;$('#showAnte').checked=config.ante;rowsUI();update()
+}
+function update(){window.updateTV?.();
+ const v=resolve(clock),locked=v.phase!=='ready'||v.index!==0;
+ $('#note').textContent=dirty?'Черновик':'Сохранено';$('#note').classList.toggle('dirty',dirty);
+ for(let k of ['commit','cancelEd'])$('#'+k).disabled=!dirty;
+ for(let k of ['back','go','next','launch'])$('#'+k).disabled=dirty;
+ $('#reset').disabled=dirty||!locked;
+ $('#go').disabled=dirty||v.phase==='end';$('#back').disabled=dirty||!v.index;$('#next').disabled=dirty||v.index>=clock.config.rows.length-1||v.phase==='end';
+ for(let b of desk.querySelectorAll('#plan input,#plan button,#preset,#add,#rest'))b.disabled=locked;
+ $('#hint').textContent=locked?'Оформление можно менять во время игры. Для изменения структуры сбросьте таймер.':'Этапы сменяются автоматически. На телевизоре появятся только сохранённые настройки.';
+ $('#summary').textContent=config.rows.filter(r=>!r.rest).length+' ур.　·　Перерывы: '+config.rows.filter(r=>r.rest).length+'　·　Всего '+config.rows.reduce((a,r)=>a+r.min,0)+' мин';
+}
+function changed(){dirty=true;update()}
+function rowsUI(){
+ let n=0;plan.innerHTML=config.rows.map((r,i)=>'<div class="r '+(r.rest?'breakrow':'')+'"><span>'+(r.rest?'Перерыв':'Ур. '+(++n))+'</span>'+['sb','bb','ante','min'].map(k=>r.rest&&k!=='min'?'<span>—</span>':'<input aria-label="'+k+' '+(i+1)+'" type="number" required min="'+(k==='ante'?0:1)+'" max="'+(k==='min'?99:9999999)+'" data-k="'+k+'" value="'+r[k]+'">').join('')+'<span><button title="Выше" data-m="-1">'+icons.ArrowUp+'</button><button title="Ниже" data-m="1">'+icons.ArrowDown+'</button><button title="Удалить" data-m="0">'+icons.Trash2+'</button></span></div>').join('')
+}
+plan.onclick=e=>{let b=e.target.closest('button');if(!b)return;let i=[...plan.children].indexOf(b.closest('.r')),a=config.rows,m=+b.dataset.m;if(m){if(!a[i+m])return;[a[i],a[i+m]]=[a[i+m],a[i]]}else{if(a.length===1)return toast('Нужен хотя бы один уровень');a.splice(i,1)}rowsUI();changed()};
+plan.oninput=e=>{const el=e.target;config.rows[[...plan.children].indexOf(el.parentElement)][el.dataset.k]=+el.value;changed()};
+$('#add').onclick=()=>{let r=config.rows.filter(r=>!r.rest).at(-1);config.rows.push(r?{...r,sb:r.bb,bb:2*r.bb}:{min:20,sb:100,bb:200,ante:0});rowsUI();changed();plan.scrollTop=plan.scrollHeight};
+$('#rest').onclick=()=>{config.rows.push({rest:true,min:10});rowsUI();changed();plan.scrollTop=plan.scrollHeight;toast('Добавьте уровень после перерыва или переместите перерыв выше')};
+$('#preset').onclick=()=>{modal('Шаблон структуры',['Стандартная · 20 минут','Турбо · 10 минут','Проверка перехода · по 1 минуте'].map((s,i)=>'<button class="outline" data-p="'+i+'">'+s+'</button>').join(''));$('#body').querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.p;config.rows=i===2?defaults(0).slice(2,5).map(r=>({...r,min:1})):defaults(i);dlg.close();rowsUI();changed()})};
+$('.config').oninput=()=>{config.theme=$('#theme').value;config.ante=$('#showAnte').checked;config.chips=+$('#chips').value;changed()};
+$('#cancelEd').onclick=sync;
+$('#commit').onclick=()=>{
+ for(let el of desk.querySelectorAll('input'))if(!el.reportValidity())return;
+ let a=config.rows;if(a[0].rest||a.at(-1).rest||a.some((r,i)=>r.rest&&a[i-1]?.rest))return toast('Разместите каждый перерыв между игровыми уровнями');
+ if(a.some(r=>!r.rest&&r.sb>r.bb))return toast('SB не может превышать BB');
+ if(read(id).version!==lastVersion)return toast('Таймер изменён в другой вкладке. Откройте его заново');
+ const v=resolve(clock);
+ write(v.phase==='ready'&&!v.index?fresh(config):{...clock,config});sync();toast('Настройки сохранены')
+};
+for(const k of ['go','back','next','reset'])$('#'+k).onclick=()=>command(k);
+$('#launch').onclick=()=>{const win=window.open(location.href.split('#')[0]+'#tv-'+id,'tv_'+id);if(!win)toast('Разрешите всплывающие окна для табло');else win.focus()};
+function choose(e){
+ id=e.id;localStorage.setItem('selectedClock',id);pick.value=id;
+ let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:1200000,rows:defaults(e.level)});
+ if(!s.version||s.config.title!==e.n){s.config.title=e.n;write(s)}
+ clock=s;lastVersion=s.version;$('#detail').textContent=short[e.m]+'　·　'+e.used+' / '+e.cap+' мест';sync()
+}
+pick.onchange=()=>{if(!clean()){pick.value=id;return}choose(data.events.find(e=>e.id===pick.value))};
+const menu=document.createElement('button');menu.innerHTML=icons.Clock+'Таймер и ТВ';menu.id='timerMenu';menu.onclick=()=>openTimer();$('nav button').after(menu);
+window.openTimer=i=>{
+ if(active&&!clean())return;
+ if(!data.events.length)return toast('Сначала создайте турнир');
+ dlg.close();active=true;desk.hidden=false;$('main section').hidden=true;$('.banner').hidden=true;menu.classList.add('active');$('nav button').classList.remove('active');
+ pick.innerHTML=data.events.map(e=>'<option value="'+e.id+'">'+esc(e.n)+' · '+e.day.split('-').reverse().join('.')+' · '+e.hour+'</option>').join('');
+ choose(data.events[i]||data.events.find(e=>e.id===localStorage.getItem('selectedClock'))||data.events.find(e=>e.m===2)||data.events[0]);
+ history.replaceState(null,'','#timer');window.scrollTo(0,0)
+};
+window.leaveTimer=()=>{if(!active)return true;if(!clean())return false;active=dirty=false;desk.hidden=true;$('main section').hidden=false;$('.banner').hidden=false;menu.classList.remove('active');$('nav button').classList.add('active');history.replaceState(null,'','#home');return true};
+$('#leave').onclick=()=>leaveTimer();
+if(tv){
+ document.body.className='tv';screen.width=1920;screen.height=1080;document.body.append(screen);clock=read(id);
+ const btn=document.createElement('button');btn.id='full';btn.textContent='На весь экран';document.body.append(btn);
+ btn.onclick=screen.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ let hide;document.onpointermove=()=>{btn.style.opacity=1;btn.style.pointerEvents='auto';screen.style.cursor='auto';clearTimeout(hide);hide=setTimeout(()=>{btn.style.opacity=0;btn.style.pointerEvents='none';screen.style.cursor='none'},2300)};document.onpointermove();
+ document.onfullscreenchange=()=>btn.textContent=document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран';
+ document.title='ТВ · '+(clock?.config.title||'Турнир')
+}else{
+ if(data.events.some(e=>!e.id)){data.events.forEach(e=>e.id??=crypto.randomUUID());localStorage.setItem(key,JSON.stringify(data))}
+ if(location.hash==='#timer')openTimer();
+ window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+}
+setInterval(()=>{if(!active||dirty)return;const s=read(id);if(s?.version!==clock?.version){clock=s;if(!tv&&s){lastVersion=s.version;sync()}}},180);
+if(!tv){
+ const endpoint='http://127.0.0.1:8789/cast',headers={'X-Control':'{{CONTROL_KEY}}'};
+ let status={},sending=false,online=false;
+ const bar=$('#broadcast'),cast=$('#castBtn'),address=$('#address'),message=$('#message');
+ function ui(){
+  let live=status.id===id&&online;
+  address.textContent=online?status.link:'Сервер недоступен';address.href=online?status.link:'#';
+  message.textContent=!online?'Запустите Start-TV.command':status.id?'В эфире · '+status.title:'Ожидание трансляции';
+  cast.disabled=!online||dirty||live;cast.textContent=live?'В эфире':'На ТВ';
+  $('#stopTV').hidden=!online||!status.id;$('#copyTV').disabled=!online;
+ }
+ async function refresh(action){
+  if(sending){if(action)setTimeout(()=>refresh(action),120);return}sending=true;
+  try{
+   const stored=read(status.id);
+   if(!action&&status.id&&stored&&stored.version!==status.version)action='update';
+   const target=action==='update'?status.id:id;
+   const res=await fetch(endpoint,{headers,signal:AbortSignal.timeout(2400),...(action?{method:'POST',body:JSON.stringify({action,id:target,clock:read(target)})}:{})});
+   if(!res.ok)throw Error();status=await res.json();online=true
+  }catch{online=false}finally{sending=false;ui()}
+ }
+ cast.onclick=()=>{if(!status.id||confirm('Переключить телевизор на выбранный турнир?'))refresh('start')};
+ $('#stopTV').onclick=()=>refresh('stop');
+ $('#copyTV').onclick=async()=>{try{await navigator.clipboard.writeText(status.link);toast('Ссылка скопирована')}catch{prompt('Ссылка для телевизора',status.link)}};
+ window.stopDeletedTV=deleted=>{if(status.id===deleted)refresh('stop')};window.updateTV=ui;window.pushTV=()=>{ui();if(status.id===id)refresh('update')};
+ refresh();setInterval(()=>refresh(),1200);
+}
+
+const c=screen.getContext('2d');
+function loop(now){
+ requestAnimationFrame(loop);if(!active||!loaded)return;
+ if(!clock){c.fillStyle='black';c.fillRect(0,0,screen.width,screen.height);stamp(c,'Турнир недоступен',screen.width/2,screen.height/2,44);return}
+ let v=resolve(clock);
+ if(!tv&&dirty){if(v.phase==='ready'&&v.index===0)v=resolve(fresh(config));else v.config=config}
+ const {phase,index,rest,seconds}=v,theme=v.config.theme;
+ if(lastBg!==theme){makeBackground(theme==='ghost'?ghost:classic);lastBg=theme}
+ if(!tv){
+   const sig=phase+index+dirty;
+   if(sig!==lastPhase){
+    lastPhase=sig;update();
+    $('#go').innerHTML=phase==='running'?icons.Pause+'Пауза':icons.Play+(phase==='paused'?'Продолжить':phase==='end'?'Завершён':'Старт');
+    $('#live').textContent=dirty?'Черновик':({paused:'Пауза',running:rest?'Перерыв':'В игре',end:'Завершён',ready:'Ожидание старта'})[phase];
+    $('#stageName').textContent=rest?'Перерыв':'Уровень '+v.level;
+   }
+   for(let j=0;j<plan.children.length;j++)plan.children[j].classList.toggle('current',j===index);
+   if($('#readout').textContent!==timeStr(seconds))$('#readout').textContent=timeStr(seconds)
+ }
+ const elapsed=(Date.now()-v.transition)/1000,anim=phase==='running'&&elapsed>=0&&elapsed<5.6;
+ const t=anim?4+elapsed:10+(Date.now()%600000)/1000,reverse=!rest,showCards=rest&&theme==='ghost';
+ c.save();c.scale(screen.width/1280,screen.height/720);c.drawImage(base,0,0,1280,720);
+ if(anim){
+  const dark=(showCards?.48*ease((t-5.86)/1.15):.68*ease((t-4)/.68))*(1-ease((t-8.29)/1.21));
+  c.fillStyle='rgba(0,0,0,'+dark+')';c.fillRect(0,0,1280,720);
+ }
+ const visible=anim?ease((t-8.76)/.83):1;
+ if(visible){c.save();c.globalAlpha=visible;information(c,v);c.restore()}
+ let opacity=showCards?1-ease((t-4)/.59)+ease((t-6.67)/.55):1;
+ if(showCards&&anim)deal(c,t);
+ if(opacity){drawSuit(c,true,t,reverse,opacity);drawSuit(c,false,t,reverse,opacity)}
+ if(anim)intermission(c,t,reverse);c.restore()
+}
+Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=true;requestAnimationFrame(loop)})
+
+})();</script></html>
