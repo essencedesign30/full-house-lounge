@@ -190,3 +190,23 @@ test('Local desktop publishes, edits and archives tournaments through the club A
  assert.equal((await call('/manage/archive',{id:event.id,revision:closed.revision})).status,200);
  assert.equal(await lookup(),undefined);
 });
+
+test('Local tournament card adds a confirmed guest and respects the last seat',async t=>{
+ const {db}=await setup(t,false);
+ const auth=createAuth({mode:'dev',demoManager:true});
+ const call=(path:string,body:unknown)=>api(db,'POST','/api/club/manage/'+path,body,auth);
+ const event=draft();
+ const result=await call('event',event);
+ const current=(result.body as any).events.find((e:any)=>e.id===event.id);
+ const guest={name:'Алексей',eventId:event.id,revision:current.revision};
+ assert.equal((await call('guest',{...guest,name:' '})).status,400);
+ const added=await call('guest',guest);
+ assert.equal(added.status,200);
+ const table=(added.body as any).events.find((e:any)=>e.id===event.id);
+ assert.equal(table.available,0);
+ assert.equal(table.players[0].label,'Алексей');
+ assert.equal(table.players[0].status,'confirmed');
+ assert.equal((await call('guest',guest)).status,409);
+ const attended=await call('booking',{id:table.players[0].id,eventId:event.id,action:'attend',revision:table.players[0].revision});
+ assert.equal((attended.body as any).events.find((e:any)=>e.id===event.id).attended,1);
+});

@@ -88,7 +88,16 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await q('INSERT INTO pilot_audit(id,actor_id,action,event_id,target_id,before_json,after_json,created_at) VALUES (?,?,?,?,?,?,?,?)',
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
-   if(method==='POST'&&path==='/api/club/manage/archive'&&localManager&&userId===DEV_USER){
+   if(method==='POST'&&path==='/api/club/manage/guest'&&localManager&&userId===DEV_USER){
+    const event=await eventById(b.eventId);checkRevision(event.revision);
+    if(!eventTime(event,now).open||event.rules.kind!=='Турнир'||await reserved(event.id)>=event.capacity)
+     throw new ClubError(409,'Регистрация закрыта или мест больше нет.');
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>40)throw new ClubError(400,'Укажи имя игрока до 40 символов.');
+    const id=randomUUID(),guest='guest:'+id+':'+b.name.trim();
+    await q("INSERT INTO users(id,role) VALUES (?,'player')",guest);
+    await q("INSERT INTO pilot_registrations(id,event_id,player_id,status,updated_at) VALUES (?,?,?,'confirmed',?)",id,event.id,guest,stamp);
+    await audit('guest',event.id,id,null,{name:b.name.trim()});
+   }else if(method==='POST'&&path==='/api/club/manage/archive'&&localManager&&userId===DEV_USER){
     const event=await eventById(b.id);checkRevision(event.revision);
     if(event.rules.kind!=='Турнир'||eventTime(event,now).started||await reserved(event.id))
      throw new ClubError(409,'Удалить можно только будущий турнир без заявок.');
@@ -178,7 +187,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const totals=await q("SELECT event_id,COUNT(*) AS reserved,SUM(attended) AS present FROM pilot_registrations WHERE status<>'cancelled' GROUP BY event_id");
    const scope=admin?"(r.status<>'cancelled' OR r.player_id=?)":'r.player_id=?';
    const regs=await q('SELECT r.*,s.registration_id,s.place,s.knockouts,s.reentries,s.extra_chips,s.points100 FROM pilot_registrations r LEFT JOIN pilot_results s ON r.event_id=s.event_id AND r.id=s.registration_id WHERE '+scope+' ORDER BY r.updated_at',userId);
-   const person=(r:Row)=>({...readBooking(r),stats:statsOf(r),label:r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
+   const person=(r:Row)=>({...readBooking(r),stats:statsOf(r),label:localManager&&String(r.player_id).startsWith('guest:')?String(r.player_id).slice(43):r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
    const events=rows.map(readEvent).filter(e=>!e.rules.archived).map(event=>{
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
