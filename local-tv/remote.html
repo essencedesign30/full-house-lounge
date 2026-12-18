@@ -1,0 +1,67 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пульт · Full House Lounge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#073528,#000906 85%);color:#fff3d8;font:17px system-ui;text-align:center;display:grid;place-items:center}
+main{width:min(94vw,740px);padding:32px 0}header,#stage{color:#ebc986;letter-spacing:.16em;text-transform:uppercase;font-size:14px}
+h1{font:normal clamp(26px,5vw,44px) Georgia;margin:20px auto 12px;overflow-wrap:anywhere}
+#status{color:#8ce4ad;min-height:44px}#status.warn{color:#ffb194}
+#time{font:bold clamp(60px,16vw,120px)/1.2 system-ui;font-variant-numeric:tabular-nums;margin:10px auto}
+#blinds{font-size:22px;min-height:38px;margin-bottom:26px}
+nav{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;border-top:1px solid #deb96a55;padding:26px 0 12px}
+button{color:inherit;background:#051b13;border:1px solid #dfb87199;border-radius:10px;font:600 clamp(14px,3vw,19px) system-ui;padding:18px 4px;cursor:pointer}
+#go{background:#97120f;border-color:#bf503a}#reset{border:none;background:none;font-size:15px;color:#d9bd90}button:disabled{opacity:.42;cursor:default}button:enabled:hover{filter:brightness(1.3)}
+</style>
+<main><header>♠　Full House Lounge　♠</header><h1>Пульт турнира</h1>
+<div role="status" id="status">Подключение…</div>
+<div id="stage"></div><div id="time">—:—</div><div id="blinds"></div>
+<nav><button id="back">‹ Назад</button><button id="go">Старт</button><button id="next">Далее ›</button></nav>
+<button id="reset">Сбросить таймер</button></main>
+<script>
+{{clock-client.js}}
+const $=s=>document.querySelector(s);
+let clock,view,warningUntil=0;
+const client=clockClient((body,signal)=>fetch('/clock',{method:'POST',signal,headers:{'X-Remote':location.hash.slice(1)},body:JSON.stringify(body)}),
+ (action,value)=>{
+  if(action==='error'){
+   $('#status').textContent=value;$('#status').className='warn';warningUntil=performance.now()+2200;
+   clock=null;
+  }else if(action!=='busy'){
+   clock=value;
+   $('h1').textContent=clock.config.title;
+   if(performance.now()>warningUntil){$('#status').textContent='● Синхронизировано';$('#status').className=''}
+  }
+  draw()
+ });
+function draw(){
+ if(!clock){
+  for(const button of document.querySelectorAll('button'))button.disabled=true;
+  $('#time').textContent='—:—';$('#stage').textContent=$('#blinds').textContent='';
+  return
+ }
+ const {rows,ante}=clock.config;
+ let {phase,index,left,at}=clock;
+ if(phase==='running'){
+  left=at-client.now();
+  while(left<=0&&index+1<rows.length)left+=rows[++index].min*60000;
+  if(left<=0){phase='end';left=0}
+ }
+ view={phase,index};
+ const row=rows[index],seconds=Math.ceil(left/1000);
+ const level=rows.slice(0,index+1).filter(r=>!r.rest).length;
+ $('#time').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+ $('#stage').textContent=({ready:'До старта',running:'В игре',paused:'Пауза',end:'Завершён'})[phase]+' · '+(row.rest?'Перерыв':'Уровень '+level);
+ $('#blinds').textContent=row.rest?'':row.sb+' / '+row.bb+(ante?' · Анте '+row.ante:'');
+ $('#go').textContent=phase==='running'?'Пауза':phase==='paused'?'Продолжить':'Старт';
+ $('#go').disabled=!client.enabled||phase==='end';
+ $('#next').disabled=!client.enabled||index===rows.length-1;
+ $('#back').disabled=!client.enabled||!index;
+ $('#reset').disabled=!client.enabled||phase==='ready'&&!index;
+}
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+ const action=button.id;
+ if(action==='reset'&&!confirm('Сбросить таймер на всех устройствах?'))return;
+ client.send(action==='go'?(view.phase==='running'?'pause':'play'):action,view)
+};
+window.onhashchange=()=>location.reload();
+draw();client.send();setInterval(()=>client.send(),700);setInterval(draw,200);
+</script></html>

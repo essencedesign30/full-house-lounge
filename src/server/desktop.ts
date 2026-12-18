@@ -85,7 +85,8 @@ export function desktopRoutes(app:FastifyInstance,store:Store,auth:Auth,origin:s
       !Number.isInteger(clock.index)||!clock.config.rows[clock.index]||!clock.config.rows.every((row:any)=>Number.isFinite(row?.min)&&row.min>0)||
       !(await q('SELECT id FROM pilot_events WHERE id=? AND finished_at IS NULL',event)).length)return p.code(400).send({});
      if(action==='update'&&v.event_id!==event)return p.code(409).send({});
-     v.state=JSON.stringify(clock);v.event_id=event;
+     const [shared]=await q('SELECT state FROM shared_clocks WHERE event_id=?',event);
+     v.state=shared?.state??JSON.stringify(clock);v.event_id=event;
     }
     await q('UPDATE desktop_broadcast SET state=?,event_id=?,viewer_key=? WHERE single=1',v.state as string|null,v.event_id as string|null,String(v.viewer_key));
    }

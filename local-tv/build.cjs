@@ -9,6 +9,8 @@ if (!server&&!fs.existsSync('runtime/access')) {
 }
 for (const name of ['admin','tv']) {
   const page = fs.readFileSync(name+'.template.html','utf8')
+    .replace('{{clock-sync.js}}', () => fs.readFileSync('clock-sync.js','utf8'))
+    .replace('{{clock-client.js}}', () => fs.readFileSync('clock-client.js','utf8'))
     .replace('{{structures.js}}', () => fs.readFileSync('structures.js','utf8'))
     .replace('{{access.js}}', () => fs.readFileSync('access.js','utf8'))
     .replace('{{schedule.js}}', () => fs.readFileSync('schedule.js','utf8'))

@@ -1,3 +1,4 @@
+import {sharedClock} from './shared-clock.ts';
 import {accessPanel} from './access.ts';
 import {listStructures,saveStructure} from './structures.ts';
 import {ranking} from './ranking.ts';
@@ -103,9 +104,10 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    if(desktop&&method==='GET'&&path==='/api/club/manage/notifications'){
     return {status:200,body:{messages:await noticeList(q),enabled:!!store.localRecipient,serverDesktop}};
    }
-   if(desktop&&method==='POST'&&path==='/api/club/manage/start'){
+   if(desktop&&method==='POST'&&['/api/club/manage/start','/api/club/manage/clock'].includes(path)){
     const event=await eventById(b.eventId);
     if(event.finishedAt||event.rules.archived||event.rules.kind!=='Турнир')throw new ClubError(409,'Турнир недоступен.');
+    const start=async()=>{
     const first=await q('INSERT INTO local_tournament_starts VALUES (?,?) ON CONFLICT DO NOTHING RETURNING event_id',event.id,stamp);
     if(first.length){
      const positions=(await readSeating(q,event.id)).positions;
@@ -114,6 +116,9 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      for(const player of players)await notify('start',String(player.id),positions.get(String(player.id)));
      await audit('start',event.id,event.id,null,{players:players.length});
     }
+    };
+    if(path.endsWith('/clock'))return sharedClock(q,event,b,now,start,serverDesktop);
+    await start();
     return {status:200,body:{started:true}};
    }
    if(desktop&&method==='POST'&&path==='/api/club/manage/structures'){

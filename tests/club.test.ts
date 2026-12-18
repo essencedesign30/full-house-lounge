@@ -1,3 +1,4 @@
+import {clubApi} from '../src/server/club.ts';
 import test,{type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +37,38 @@ const draft=()=>({id:randomUUID(),action:'create',templateId:'turbo',capacity:1,
 const sample={place:1,knockouts:0,reentries:1,extraChips:5000,points:9.75};
 for(const pg of pgURL?[false,true]:[false]){
  const tag=pg?'PostgreSQL':'SQLite';
+ test(tag+' shared timer serializes two controllers and survives automatic transitions',async t=>{
+  const {db,staff,user}=await setup(t,pg);
+  const event=draft(),manager=await staff();
+  await manager('/manage/event',event);
+  const eventId=event.id;
+  await user('tg:200')('/manage/clock',{eventId,action:'read'},403);
+  let now=Date.now();
+  const command=async(action:string,params={},expected=200)=>{
+   const result=await clubApi(db,'tg:100',false,'POST','/api/club/manage/clock',{eventId,action,...params},()=>now,true);
+   if(expected)assert.equal(result.status,expected,JSON.stringify(result.body));
+   return {status:result.status,clock:(result.body as any).clock};
+  };
+  const initial=(await command('read')).clock;
+  const rows=[{sb:50,bb:100,ante:0,min:1},{rest:true,min:1},{sb:100,bb:200,ante:100,min:1}];
+  const saved=(await command('save',{version:initial.version,config:{rows,theme:'ghost',ante:true}})).clock;
+  const running=(await command('play',saved)).clock;
+  now+=65000;
+  await command('pause',running,409);
+  const paused=(await command('pause',{...running,index:1})).clock;
+  assert.equal(paused.left,55000);
+  now+=180000;
+  assert.deepEqual((await command('read')).clock,paused);
+  const resumed=(await command('play',paused)).clock;
+  assert.equal(resumed.at,now+55000);
+  const results=await Promise.all([command('next',resumed,0),command('next',resumed,0)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const final=(await command('read')).clock;
+  assert.equal(final.index,2);
+  assert.equal(final.config.ante,true);
+  await command('reset',final);
+  assert.equal((await command('read')).clock.phase,'ready');
+ });
  test(tag+' cover selection only changes the artwork and survives edit and copy',async t=>{
   const {staff,user}=await setup(t,pg);
   const manager=await staff(),event=draft();

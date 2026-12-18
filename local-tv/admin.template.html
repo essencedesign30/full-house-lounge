@@ -22,6 +22,7 @@ section{padding:0 20px 28px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,'Times
 <style>{{card.css}}</style><div hidden id="cardHead"></div><div hidden id="cardBody"></div><section hidden id="desk">
 <div class="title"><h1>Таймер и ТВ-табло</h1><button id="leave">@ChevronRight К турнирам</button></div>
 <div class="box intro"><b>Турнир</b><select id="pick" aria-label="Турнир"></select><small id="detail"></small><button class="red" id="launch">@Monitor Открыть ТВ-табло</button></div>
+<div hidden class="row" id="remoteBar" style="margin-bottom:10px"><span id="syncStatus" style="color:var(--g)">Подключение…</span><button class="push" id="shareClock">Подключить пульт</button></div>
 <div class="box row" id="broadcast" style="margin-bottom:16px;padding:12px 18px">@Monitor <b>ТВ по сети</b><a id="address" style="color:var(--g)" target="_blank" rel="noopener"></a><button id="copyTV" title="Скопировать ссылку">@Copy</button><span class="push" id="message" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button class="red" id="castBtn">На ТВ</button><button id="stopTV" hidden>Остановить показ</button></div><div class="stage"><div><div class="box"><div class="title"><h2>Предпросмотр</h2><span id="live"></span></div>
 <canvas id="preview" width="1280" height="720"></canvas>
 <div class="row control"><b id="readout"></b><span id="stageName"></span><button class="push" id="back" title="Предыдущий этап">@SkipBack</button><button id="go" class="red"></button><button id="next" title="Следующий этап">@SkipForward</button><button id="reset" title="Сбросить таймер">@RotateCcw</button></div></div>
@@ -88,6 +89,7 @@ $('#cap').value=9;paint()
 
 const tv=location.hash.startsWith('#tv-'),desk=$('#desk'),pick=$('#pick'),plan=$('#plan'),preview=$('#preview'),screen=tv?document.createElement('canvas'):preview;
 let active=tv,id=location.hash.slice(4),clock,config,dirty=false,loaded=false,lastBg,lastVersion='',lastPhase,frame=0;
+{{clock-sync.js}}
 const read=id=>JSON.parse(localStorage.getItem('clock:'+id)||'null'),selected=()=>data.events.find(e=>e.id===id);
 const clean=()=>!dirty||confirm('Отменить несохранённые изменения?');
 const duration=row=>row.min*60000;
@@ -97,7 +99,7 @@ function defaults(ix){
 }
 function fresh(cfg){return {config:cfg,index:0,phase:'ready',left:duration(cfg.rows[0]),at:0}}
 function write(s){s.version=crypto.randomUUID();localStorage.setItem('clock:'+id,JSON.stringify(s));clock=s;lastVersion=s.version;window.pushTV?.()}
-function resolve(s,now=Date.now()){
+function resolve(s,now=clockNow()){
  let {index,phase,at,left,config,transition}=s;
  const rows=config.rows;
  if(phase==='running'){
@@ -117,6 +119,7 @@ function resolve(s,now=Date.now()){
 }
 function command(action){
  if(dirty)return toast('Сохраните или отмените изменения');
+ if(shared)return sendClock(action);
  let v=resolve(read(id)),{index,phase,left,config}=v;
  const now=Date.now(),rows=config.rows;let transition=null;
  if(action==='reset'){if(!confirm('Сбросить отсчёт до начала турнира?'))return;write(fresh(config));sync();return}
@@ -134,7 +137,7 @@ function command(action){
  if(action==='go'&&phase==='running'&&v.phase==='ready')window.notifyStart?.(id)
 }
 function sync(){
- config=structuredClone(clock.config);dirty=false;lastPhase=null;
+ lastVersion=clock.version;config=structuredClone(clock.config);dirty=false;lastPhase=null;
  $('#theme').value=config.theme;$('#chips').value=config.chips;$('#showAnte').checked=config.ante;rowsUI();update()
 }
 function update(){window.updateTV?.();
@@ -145,6 +148,8 @@ function update(){window.updateTV?.();
  $('#reset').disabled=dirty||!locked;
  $('#go').disabled=dirty||v.phase==='end';$('#back').disabled=dirty||!v.index;$('#next').disabled=dirty||v.index>=clock.config.rows.length-1||v.phase==='end';
  for(let b of desk.querySelectorAll('#plan input,#plan button,#preset,#add,#rest'))b.disabled=locked;
+ if(shared&&!client.enabled)for(const el of desk.querySelectorAll('#back,#go,#next,#reset,#launch,#commit'))el.disabled=true;
+ if(shared){$('#shareClock').disabled=!client.enabled;$('#settings').inert=!clock.version}
  $('#hint').textContent=locked?'Оформление можно менять во время игры. Для изменения структуры сбросьте таймер.':'Этапы сменяются автоматически. На телевизоре появятся только сохранённые настройки.';
  $('#summary').textContent=config.rows.filter(r=>!r.rest).length+' ур.　·　Перерывы: '+config.rows.filter(r=>r.rest).length+'　·　Всего '+config.rows.reduce((a,r)=>a+r.min,0)+' мин';
 }
@@ -163,6 +168,7 @@ $('#commit').onclick=()=>{
  for(let el of desk.querySelectorAll('input'))if(!el.reportValidity())return;
  let a=config.rows;if(a[0].rest||a.at(-1).rest||a.some((r,i)=>r.rest&&a[i-1]?.rest))return toast('Разместите каждый перерыв между игровыми уровнями');
  if(a.some(r=>!r.rest&&r.sb>r.bb))return toast('SB не может превышать BB');
+ if(shared)return sendClock("save");
  if(read(id).version!==lastVersion)return toast('Таймер изменён в другой вкладке. Откройте его заново');
  const v=resolve(clock);
  write(v.phase==='ready'&&!v.index?fresh(config):{...clock,config});sync();toast('Настройки сохранены')
@@ -171,8 +177,9 @@ for(const k of ['go','back','next','reset'])$('#'+k).onclick=()=>command(k);
 $('#launch').onclick=()=>{const win=window.open(location.href.split('#')[0]+'#tv-'+id,'tv_'+id);if(!win)toast('Разрешите всплывающие окна для табло');else win.focus()};
 function choose(e){
  id=e.id;localStorage.setItem('selectedClock',id);pick.value=id;
- let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:e.raw?.chips??1200000,rows:structuredClone(e.raw?.rules.structure?.rows||defaults(e.level))});
- if(!s.version||s.config.title!==e.n||(e.raw&&s.config.chips!==e.raw.chips)){if(e.raw)s.config.chips=e.raw.chips;s.config.title=e.n;write(s)}
+ if(shared){client.reset();$("#syncStatus").textContent="Подключение…";client.send()}
+ let s=(!shared&&read(id))||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:e.raw?.chips??1200000,rows:structuredClone(e.raw?.rules.structure?.rows||defaults(e.level))});
+ if(!shared&&(!s.version||s.config.title!==e.n||(e.raw&&s.config.chips!==e.raw.chips))){if(e.raw)s.config.chips=e.raw.chips;s.config.title=e.n;write(s)}
  clock=s;lastVersion=s.version;$('#detail').textContent=short[e.m]+'　·　'+e.used+' / '+e.cap+' мест';sync()
 }
 pick.onchange=()=>{if(!clean()){pick.value=id;return}choose(data.events.find(e=>e.id===pick.value))};
@@ -191,6 +198,7 @@ window.timerBridge={
  get dirty(){return dirty},
  get state(){return clock&&resolve(clock)},
  setChips(eventId,chips){
+   if(shared)return;
    const item=read(eventId);
    if(!item||item.config.chips===chips)return;
    if(active&&id===eventId&&dirty){
@@ -200,10 +208,10 @@ window.timerBridge={
    if(active&&id===eventId){write(item);sync()}
    else{item.version=crypto.randomUUID();localStorage.setItem('clock:'+eventId,JSON.stringify(item))}
  },
- finish(){if(active&&clock){write({...clock,phase:'end',left:0,transition:null});sync()}}
+ finish(){if(shared){client.reset();return}if(active&&clock){write({...clock,phase:'end',left:0,transition:null});sync()}}
 };
 if(tv){
- document.body.className='tv';screen.width=1920;screen.height=1080;document.body.append(screen);clock=read(id);
+ document.body.className='tv';screen.width=1920;screen.height=1080;document.body.append(screen);clock=shared?null:read(id);
  const btn=document.createElement('button');btn.id='full';btn.textContent='На весь экран';document.body.append(btn);
  btn.onclick=screen.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
  let hide;document.onpointermove=()=>{btn.style.opacity=1;btn.style.pointerEvents='auto';screen.style.cursor='auto';clearTimeout(hide);hide=setTimeout(()=>{btn.style.opacity=0;btn.style.pointerEvents='none';screen.style.cursor='none'},2300)};document.onpointermove();
@@ -214,7 +222,7 @@ if(tv){
  if(location.hash==='#timer'&&location.pathname!=='/admin')openTimer();
  window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
 }
-setInterval(()=>{if(!active||dirty)return;const s=read(id);if(s?.version!==clock?.version){clock=s;if(!tv&&s){lastVersion=s.version;sync()}}},180);
+setInterval(()=>{if(shared||!active||dirty)return;const s=read(id);if(s?.version!==clock?.version){clock=s;if(!tv&&s){lastVersion=s.version;sync()}}},180);
 if(!tv){
  const endpoint=window.serverDesktop?'/admin/cast':'http://127.0.0.1:8789/cast',headers=window.serverDesktop?{'Content-Type':'application/json'}:{'X-Control':'{{CONTROL_KEY}}'};
  let status={},sending=false,online=false;
@@ -223,18 +231,18 @@ if(!tv){
   let live=status.id===id&&online;
   address.textContent=online?status.link:'Сервер недоступен';address.href=online?status.link:'#';
   message.textContent=!online?(window.serverDesktop?'Нет связи с сервером':'Запустите Start-TV.command'):status.id?'В эфире · '+status.title:'Ожидание трансляции';
-  cast.disabled=!online||dirty||live;cast.textContent=live?'В эфире':'На ТВ';
+  cast.disabled=shared&&!client.enabled||!online||dirty||live;cast.textContent=live?'В эфире':'На ТВ';
   $('#stopTV').hidden=!online||!status.id;$('#copyTV').disabled=!online;
  }
  async function refresh(action){
   if(sending){if(action)setTimeout(()=>refresh(action),120);return}sending=true;
   try{
    const stored=read(status.id);
-   if(!window.serverDesktop&&!action&&status.id&&stored&&stored.version!==status.version)action='update';
+   if(!shared&&!window.serverDesktop&&!action&&status.id&&stored&&stored.version!==status.version)action='update';
    const target=action==='update'?status.id:id;
-   const res=await fetch(endpoint,{headers,signal:AbortSignal.timeout(2400),...(action?{method:'POST',body:JSON.stringify({action,id:target,clock:read(target)})}:{})});
+   const res=await fetch(endpoint,{headers,signal:AbortSignal.timeout(2400),...(action?{method:'POST',body:JSON.stringify({action,id:target,clock:shared?clock:read(target)})}:{})});
    if(window.serverDesktop&&(res.status===401||res.status===403))return location.reload();if(!res.ok)throw Error();status=await res.json();online=true;
-   if(window.serverDesktop&&status.clock&&!action&&status.version!==read(status.id)?.version){
+   if(!shared&&window.serverDesktop&&status.clock&&!action&&status.version!==read(status.id)?.version){
     localStorage.setItem('clock:'+status.id,JSON.stringify(status.clock))
    }
   }catch{online=false}finally{sending=false;ui()}
@@ -265,7 +273,7 @@ function loop(now){
    for(let j=0;j<plan.children.length;j++)plan.children[j].classList.toggle('current',j===index);
    if($('#readout').textContent!==timeStr(seconds))$('#readout').textContent=timeStr(seconds)
  }
- const elapsed=(Date.now()-v.transition)/1000,anim=phase==='running'&&elapsed>=0&&elapsed<5.6;
+ const elapsed=(clockNow()-v.transition)/1000,anim=phase==='running'&&elapsed>=0&&elapsed<5.6;
  const t=anim?4+elapsed:10+(Date.now()%600000)/1000,reverse=!rest,showCards=rest&&theme==='ghost';
  c.save();c.scale(screen.width/1280,screen.height/720);c.drawImage(base,0,0,1280,720);
  if(anim){

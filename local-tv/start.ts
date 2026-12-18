@@ -1,3 +1,4 @@
+import {localControllers,relayTV} from './lan.ts';
 import {localTelegram,dispatchOne} from '../src/server/local-notifications.ts';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -27,7 +28,10 @@ const html=readFileSync('runtime/admin.html','utf8').replace('http://127.0.0.1:8
 const secret=readFileSync(access,'utf8');
 const control=readFileSync('runtime/access','utf8');
 process.chdir(root);
+const share=localControllers(store,Number(process.env.PORT||8787),control);
+relayTV(store,secret);
 const server=createPreviewServer(store,createAuth({mode:'dev',demoManager:true}),async(req,res)=>{
+ if(req.url==='/share'){await share(req,res);return true}
  if(req.url==='/admin'&&req.method==='GET'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
   res.end(html);return true;

@@ -104,3 +104,4 @@ dialog:has(#accessPanel){width:min(720px,94vw)}
 #accessPanel select,#accessPanel button,#accessPanel input{margin:0;height:40px}
 #accessPanel button:disabled{opacity:.42}
 #accessPanel [role=status]{color:#ffb09c}
+body.inCard #desk[data-tab="3"] #remoteBar{display:none}
