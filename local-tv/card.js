@@ -117,8 +117,8 @@ if(connected){
   const done=finished(),t=event.raw,waiting=players().some(p=>p.status==='pending');
   const list=results?present().sort((a,b)=>(a.stats?.place??a.seat?.place??999)-(b.stats?.place??b.seat?.place??999)):players();
   const help=!t.started?'Завершение доступно после времени старта.':waiting?'Сначала разберите все заявки.':!t.attended?'Отметьте явку хотя бы одного игрока.':'После завершения состав участников фиксируется.';
-  const right=results?(!done&&t.started&&!waiting&&t.attended?button('Завершить турнир','finishCard()','red'):''):(!done&&t.open&&t.available?button(icons.Plus+' Добавить игрока','guestCard()','red'):'');
-  body.innerHTML='<div class="box"><div class="title"><h2>'+tabs[tab]+' · '+list.length+'</h2><div class="row">'+button('Обновить','refreshCard()')+right+'</div></div><p class="muted">'+(results?done?'Места и очки сохраняются в мини-аппе.':help:done?'Состав зафиксирован.':t.canCheckIn?'Отмечайте явку и учитывайте дополнительные фишки.':'Явка доступна за час до старта. Заявки можно подтвердить заранее.')+'</p>'+
+  const right=results&&done&&!t.publishedAt?button('Опубликовать результаты','publishCard()','red'):results?(!done&&t.started&&!waiting&&t.attended?button('Завершить турнир','finishCard()','red'):''):(!done&&t.open&&t.available?button(icons.Plus+' Добавить игрока','guestCard()','red'):'');
+  body.innerHTML='<div class="box"><div class="title"><h2>'+tabs[tab]+' · '+list.length+'</h2><div class="row">'+button('Обновить','refreshCard()')+right+'</div></div><p class="muted">'+(results?done?(t.publishedAt?'Опубликовано. Исправления сразу видны игрокам без повторной рассылки.':'Черновик. Укажите место и очки для каждого игрока, затем опубликуйте итоги.'):help:done?'Состав зафиксирован.':t.canCheckIn?'Отмечайте явку и учитывайте дополнительные фишки.':'Явка доступна за час до старта. Заявки можно подтвердить заранее.')+'</p>'+
    (list.length?'<table><thead><tr><th>Игрок</th>'+(results?'<th>Место<th>Нокауты<th>Реэнтри<th>Доп. фишки<th>Очки':'<th>Статус<th>Реэнтри<th>Ребаи<th>Аддон, фишки')+'<th></tr></thead><tbody>'+list.map(p=>{
     const i=players().indexOf(p),x=extra(p),s=p.stats||{},b=(a,n)=>button(n,"bookCard("+i+",'"+a+"')");
     const controls=done?'':p.attended?button('Учёт фишек','playerCard('+i+')')+button(x.out?'Вернуть':'Выбыл','bust('+i+')')+b('undo','Снять явку'):(p.status==='pending'?b('confirm','Подтвердить'):t.canCheckIn?b('attend','Явка'):'')+b('cancel','Отменить');
@@ -126,6 +126,7 @@ if(connected){
    }).join('')+'</tbody></table>':'<div class="empty">'+(results?'Пока нет игроков с явкой':'Заявок пока нет')+'</div>')+
    (!results&&!done?'<div class="item"><b>Фишки по явке　'+num(total())+'</b>'+'<small>Обновляется на ТВ автоматически</small>'+'</div>':'')+'</div>'
  }
+ window.publishCard=()=>{if(confirm('Показать итоги игрокам, обновить рейтинг и подготовить уведомления?'))send('publish',{revision:event.revision})};
  window.finishCard=()=>{if(confirm('Завершить турнир и остановить таймер?'))send('finish',{revision:event.revision,attended:event.raw.attended,reserved:event.used})};
  function storeSeat(p,x){send('seat',{id:p.id,revision:p.revision,out:!!x.out,rebuy:x.rebuy||0,reentries:x.reentries||0,addon:x.addon||0})}
  window.bust=i=>{const p=players()[i],x=extra(p);storeSeat(p,{...x,out:!x.out})};

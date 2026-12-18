@@ -682,3 +682,6 @@ h1,h2,.cover-title,.monogram{font-variant-numeric:lining-nums tabular-nums}
 .my-position{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:12px 14px;border:1px solid #bb9459;border-radius:12px;background:linear-gradient(115deg,#113e2a,#062319);color:#fff3d8;line-height:1.35}
 .my-position span{font-size:14px;overflow-wrap:anywhere}
 .my-position strong{font-size:18px;color:#ffdc95;white-space:nowrap}
+.season-picker,.rank-player{padding:14px;border:1px solid #d5b57945;background:#0a201b;color:#f8eaca;border-radius:14px;font:inherit;width:100%;box-sizing:border-box}
+.rank-player{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:6px;overflow-wrap:anywhere}
+.rank-player b{color:#ebc77e}.rank-player small{display:block;color:#bbc8bd;margin-top:5px}.rank-me{border-color:#e4ba65;background:#183c30}

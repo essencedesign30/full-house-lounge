@@ -128,6 +128,20 @@ for(const pg of pgURL?[false,true]:[false]){
   const other=data.events.find((e:any)=>e.id===live.id).players.find((r:any)=>r.id!==live.mine.id);
   await manager('/manage/result',{...save,id:other.id},409);
   await manager('/manage/result',{...save,revision:2,stats:{...sample,knockouts:null,points:0}});
+  const draftEvent=data.events.find((e:any)=>e.id===live.id);
+  const publish={eventId:live.id,revision:draftEvent.revision};
+  assert.equal((await me()).events.find((e:any)=>e.id===live.id).mine.stats,null);
+  await manager('/manage/publish',publish,409);
+  await user('tg:777')('/manage/publish',publish,403);
+  let place=2;
+  for(const p of draftEvent.players.filter((p:any)=>p.id!==live.mine.id)){
+   await manager('/manage/result',{...save,id:p.id,revision:p.revision,stats:{...sample,place:place++,points:10}});
+  }
+  await manager('/manage/publish',publish);
+  await manager('/manage/publish',publish,409);
+  const ranking=(await me()).ranking;
+  assert.ok(ranking.some((r:any)=>r.key!=='all'&&r.players.some((p:any)=>p.mine)));
+  assert.equal(ranking.find((r:any)=>r.key==='all').players.find((p:any)=>p.mine).games,3);
   const updated=(await me()).events;
   assert.deepEqual(updated.filter((e:any)=>e.finishedAt).map((e:any)=>e.mine.stats.points),[65,100,0]);
   assert.equal(updated.find((e:any)=>e.id===live.id).mine.stats.knockouts,null);
@@ -240,7 +254,7 @@ test('Local seats recalculate chips, restore players and publish final places pr
  assert.equal(player.profiles,undefined);
  const mine=player.events.find((t:any)=>t.id===e.id);
  assert.equal(mine.players,undefined);
- assert.ok(mine.mine.stats.place);
+ assert.equal(mine.mine.stats,null);
 });
 test('A saved local profile can be booked again without duplicating identity',async t=>{
  const {db}=await setup(t,false);
@@ -340,8 +354,13 @@ test('Local Telegram journal tracks confirmations, seat changes, first start and
  for(const revision of [p.revision,p.revision+1]){
   await call('/manage/result',{eventId:active.id,id:p.id,revision,stats:sample});
  }
- assert.equal((await journal()).length,5);
- assert.match((await journal())[0].body,/Место · 1/);
+ assert.equal((await journal()).length,4);
+ const finalEvent=finished.events.find((t:any)=>t.id===active.id);
+ for(const [i,row] of finalEvent.players.slice(1).entries())await call('/manage/result',{eventId:active.id,id:row.id,revision:row.revision,stats:{...sample,place:i+2}});
+ await call('/manage/publish',{eventId:active.id,revision:finalEvent.revision});
+ await call('/manage/result',{eventId:active.id,id:p.id,revision:p.revision+2,stats:{...sample,points:50}});
+ assert.equal((await journal()).length,7);
+ assert.ok((await journal()).some(r=>r.body.includes('Место · 1')));
  assert.equal((await api(db,'GET','/api/club/manage/notifications',undefined,createAuth({mode:'dev'}))).status,403);
 });
 

@@ -1,3 +1,4 @@
+import {ranking} from './ranking.ts';
 import {notifier,noticeList} from './local-notifications.ts';
 import {arrange,readSeating,releasePosition,defaultLayout} from './local-seating.ts';
 import {directory,seats,extras,updateSeat} from './local-players.ts';
@@ -10,7 +11,7 @@ export type Query = (sql:string,...args:(string|number|null)[])=>Promise<Row[]>;
 export type ClubTransaction = <T>(run:(query:Query)=>Promise<T>)=>Promise<T>;
 const iso=(ms:number)=>new Date(ms).toISOString();
 const uuid=(id:unknown):id is string=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
-const readEvent=(r:Row):Event=>({id:String(r.id),rules:JSON.parse(String(r.rules_json)),capacity:Number(r.capacity),startsAt:String(r.starts_at),finishedAt:r.finished_at?String(r.finished_at):null,revision:Number(r.revision)});
+const readEvent=(r:Row):Event=>({id:String(r.id),rules:JSON.parse(String(r.rules_json)),capacity:Number(r.capacity),startsAt:String(r.starts_at),publishedAt:r.published_at?String(r.published_at):null,finishedAt:r.finished_at?String(r.finished_at):null,revision:Number(r.revision)});
 const readBooking=(r:Row):Registration=>({id:String(r.id),status:r.status as Registration['status'],attended:r.attended===1,revision:Number(r.revision)});
 const statsOf=(r:Row)=>r.registration_id?{place:r.place,knockouts:r.knockouts,reentries:r.reentries,extraChips:r.extra_chips,points:r.points100===null?null:Number(r.points100)/100}:null;
 const writeResult='INSERT INTO pilot_results(event_id,registration_id,place,knockouts,reentries,extra_chips,points100,updated_at) VALUES (?,?,?,?,?,?,?,?)';
@@ -59,7 +60,7 @@ async function playerStanding(q:Query,userId:string){
    FROM pilot_registrations r
    JOIN pilot_results s ON s.registration_id=r.id AND s.event_id=r.event_id
    JOIN pilot_events e ON e.id=r.event_id
-   WHERE e.finished_at IS NOT NULL AND r.attended=1 AND r.status='confirmed'
+   WHERE e.finished_at IS NOT NULL AND e.published_at IS NOT NULL AND r.attended=1 AND r.status='confirmed'
     AND s.points100 IS NOT NULL${where}
    GROUP BY r.player_id
   ), standings AS (
@@ -161,10 +162,21 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     if(desktop&&event.rules.kind==='Турнир'){
      for(const s of await seats(q,event.id)){
       await q(writeResult,event.id,s.id,s.place,null,s.reentries,extras(s,event.rules.stack),null,stamp);
-      if(s.place!==null)await notifier(q,store,event,stamp)('result',s.id,undefined,{place:s.place,points:null,knockouts:null,reentries:s.reentries,extraChips:extras(s,event.rules.stack)});
      }
     }
     await audit('finish',event.id,event.id,event,await eventById(event.id));
+   }else if(method==='POST'&&path==='/api/club/manage/publish'){
+    const event=await eventById(b.eventId);checkRevision(event.revision);
+    if(!event.finishedAt||event.rules.kind!=='Турнир')throw new ClubError(409,'Сначала завершите турнир.');
+    const [existing]=await q('SELECT published_at FROM pilot_events WHERE id=?',event.id);
+    if(existing.published_at)throw new ClubError(409,'Итоги уже опубликованы.');
+    const entries=await q(`SELECT r.id,s.* FROM pilot_registrations r LEFT JOIN pilot_results s ON s.registration_id=r.id
+     WHERE r.event_id=? AND r.attended=1 AND r.status='confirmed'`,event.id);
+    if(!entries.length||entries.some(r=>r.place==null||r.points100==null))throw new ClubError(409,'Заполните место и очки для каждого участника с явкой.');
+    await q('UPDATE pilot_events SET published_at=?,revision=revision+1 WHERE id=?',stamp,event.id);
+    const notify=notifier(q,store,event,stamp);
+    for(const entry of entries)await notify('result',String(entry.id),undefined,statsOf(entry)! as Parameters<typeof notify>[3]);
+    await audit('publish',event.id,event.id,null,{count:entries.length});
    }else if(method==='POST'&&path==='/api/club/manage/result'){
     const event=await eventById(b.eventId);
     if(!event.finishedAt||event.rules.kind!=='Турнир')throw new ClubError(409,'Результаты доступны после завершения турнира.');
@@ -179,7 +191,6 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await q(writeResult+' ON CONFLICT(registration_id) DO UPDATE SET place=excluded.place,knockouts=excluded.knockouts,reentries=excluded.reentries,extra_chips=excluded.extra_chips,points100=excluded.points100,updated_at=excluded.updated_at',
      event.id,current.id,s.place,s.knockouts,s.reentries,s.extraChips,s.points100,stamp);
     await q('UPDATE pilot_registrations SET revision=revision+1,updated_at=? WHERE id=?',stamp,current.id);
-    if(desktop)await notifier(q,store,event,stamp)('result',current.id,undefined,{place:s.place,knockouts:s.knockouts,reentries:s.reentries,extraChips:s.extraChips,points:s.points100===null?null:s.points100/100});
     await audit(old?'correct':'result',event.id,current.id,old?statsOf(old):null,{place:s.place,knockouts:s.knockouts,reentries:s.reentries,extraChips:s.extraChips,points:s.points100===null?null:s.points100/100});
    }else if(method==='POST'&&path==='/api/club/manage/event'){
     const edit=b.action==='edit',copy=b.action==='copy';
@@ -246,7 +257,8 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const profiles=desktop?await directory(q):[];
    const seatData=desktop?await seats(q):[];
    const seating=store.saveProfile?await readSeating(q):null;
-   const person=(r:Row)=>({...(seating?.positions.has(String(r.id))?{position:seating.positions.get(String(r.id))}:{}),...(desktop?{playerId:r.player_id,seat:seatData.find(s=>s.id===r.id)}:{}),...readBooking(r),stats:statsOf(r),label:desktop?profiles.find(p=>p.id===r.player_id)?.name??'Игрок':localManager&&String(r.player_id).startsWith('guest:')?String(r.player_id).slice(43):r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
+   const published=new Set(rows.filter(r=>r.published_at).map(r=>r.id));
+   const person=(r:Row)=>({...(seating?.positions.has(String(r.id))?{position:seating.positions.get(String(r.id))}:{}),...(desktop?{playerId:r.player_id,seat:seatData.find(s=>s.id===r.id)}:{}),...readBooking(r),stats:admin||published.has(r.event_id)?statsOf(r):null,label:desktop?profiles.find(p=>p.id===r.player_id)?.name??'Игрок':localManager&&String(r.player_id).startsWith('guest:')?String(r.player_id).slice(43):r.player_id===userId?'Ты':r.player_id==='pilot:vera'?'Вера · тест':r.player_id==='pilot:roman'?'Роман · тест':'Игрок'});
    const events=rows.map(readEvent).filter(e=>!e.rules.archived).map(event=>{
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
@@ -257,7 +269,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
    const auditLog=admin?await q('SELECT action,event_id,target_id,created_at FROM pilot_audit ORDER BY created_at DESC LIMIT 50'):[];
-   return {status:200,body:{sandbox:true,manage,...(desktop?{profiles}:{}),events,standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
+   return {status:200,body:{sandbox:true,manage,...(desktop?{profiles}:{}),events,ranking:await ranking(q,userId,now),standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
   });
  }catch(e){
   if(e instanceof ClubError)return {status:e.status,body:{error:'CLUB',message:e.message}};

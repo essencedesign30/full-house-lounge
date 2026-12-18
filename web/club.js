@@ -71,7 +71,7 @@ export function clubView(h,state,a){
    el('h2',null,t.rules.name),p(stamp(t.startsAt)+' · Астрахань · Игроков — '+t.attended),
    div('result-person',el('strong',null,r.label),el('span',null,code(r.id))),
    ...metrics.map(([key,label])=>el('div',{key,className:'metric-row'},el('span',null,label),el('strong',null,number(stats?.[key])))),
-   !stats?p('Управляющий ещё не внёс результат.'):Object.values(stats).includes(null)?p('Прочерк означает, что показатель ещё не внесён.'):null,
+   !stats?p('Итоги ещё не опубликованы.'):Object.values(stats).includes(null)?p('Прочерк означает, что показатель ещё не внесён.'):null,
    managing?btn(stats?'Исправить показатели':'Внести показатели',()=>go('stats-form',{values:Object.fromEntries(metrics.map(([key])=>[key,String(stats?.[key]??'')]))}),'button'):null);
  }
  function editStats(t,r){
@@ -202,6 +202,7 @@ export function clubView(h,state,a){
   const rest=upcoming.filter(t=>t!==next);
   return div('club-stack',managing?div('club-capacity',title('Управление','АСТРАХАНЬ · UTC+4'),
    small('К игроку',()=>a.loadClub(false,{screen:'list'}))):welcome(),
+   !managing&&data.ranking?btn('Рейтинг клуба',()=>go('ranking')):null,
    !managing?(next?tournament(next,true):practiceCover()):null,
    managing?div('club-stack',state.desktop?btn('Код для входа в админку',a.desktopCode):null,btn('Создать событие',()=>editor('create'),'button'),
     div('club-pair',btn('Итоги турниров',()=>go('archive')),btn('Журнал действий',()=>go('log')))):null,
@@ -226,11 +227,23 @@ export function clubView(h,state,a){
   return div('club-stack',small('← В профиль',()=>a.nav('profile')),title('Мои турниры','РЕЗУЛЬТАТЫ ПО ДАТАМ'),...mine.map(item),!mine.length?p('Здесь появятся турниры, на которых управляющий отметил твоё участие.'):null);};
  const finished=event?.finishedAt&&event.rules.kind==='Турнир';
  const showTournament=screen==='event'&&!managing&&event?.rules.kind==='Турнир'&&!event.finishedAt;
- const content=showTournament?div('club-stack',back(),tournament(event)):screen==='archive'?archive():screen==='history'?history():screen==='log'?log():screen==='form'?form():screen==='preview'?preview():
+ function leaderboard(){
+  const periods=data.ranking,selected=periods.find(x=>x.key===state.club.period)||periods[0];
+  const label=k=>k==='all'?'За всё время':new Date(k+'-15').toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+  return div('club-stack',small('← К расписанию',()=>go('list')),title('Рейтинг клуба','ОПУБЛИКОВАННЫЕ ИТОГИ'),
+   el('select',{className:'season-picker',value:selected.key,'aria-label':'Сезон',onChange:e=>go('ranking',{period:e.target.value})},...periods.map(x=>el('option',{key:x.key,value:x.key},label(x.key)))),
+   ...selected.players.map(x=>div('rank-player'+(x.mine?' rank-me':''),el('b',null,'#'+x.rank),div('',el('strong',null,x.mine?'Вы':x.name),el('small',null,'Турниров · '+x.games+'　Побед · '+x.wins)),el('b',null,x.points.toLocaleString('ru-RU')+' очк.'))),
+   !selected.players.length?p('В этом сезоне ещё нет опубликованных результатов.'):null)
+ }
+ function publish(t){
+  if(t.publishedAt)return p('Итоги опубликованы. Исправления видны сразу, без повторного уведомления.');
+  return btn('Опубликовать результаты',()=>{if(confirm('Обновить рейтинг и отправить итоги участникам?'))a.loadClub(true,{notice:'Итоги опубликованы.'},{path:'publish',body:{eventId:t.id,revision:t.revision}})},'button')
+ }
+ const content=screen==='ranking'&&data.ranking?leaderboard():showTournament?div('club-stack',back(),tournament(event)):screen==='archive'?archive():screen==='history'?history():screen==='log'?log():screen==='form'?form():screen==='preview'?preview():
   screen==='stats-form'&&r?editStats(event,r):screen==='stats'&&r?div('club-stack',small('← К участникам',()=>go('event')),statCard(event,r)):
   screen==='event'&&event?div('club-stack',state.club.fromProfile?small('← Мои турниры',()=>go('history')):back(),
    finished&&!managing&&event.mine?.attended?statCard(event,event.mine):card(event),
-   finished?managing?roster(event):null:event.finishedAt?p('Встреча завершена.'):managing?staffActions(event):playerActions(event)):list();
+   finished?managing?div('club-stack',publish(event),roster(event)):null:event.finishedAt?p('Встреча завершена.'):managing?staffActions(event):playerActions(event)):list();
  return div('page club-page'+(!managing&&screen==='list'?' player-home':''),(screen==='list'&&!managing)||showTournament?null:test,
   state.error?el('div',{className:'notice error',role:'alert'},state.error,small('Обновить расписание',refresh)):null,
   notice?el('p',{className:'correct',role:'status'},notice):null,content);
