@@ -27,7 +27,8 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let socket, failure;
 try{
  let port;
- for(let i=0;i<100&&!port;i++){try{port=(await readFile(join(dir,'profile','DevToolsActivePort'),'utf8')).split('\n')[0].trim();}catch{if(browser.exitCode!==null)break;await delay(100);}}
+ const startupDeadline=Date.now()+30000;
+ while(!port&&Date.now()<startupDeadline){try{port=(await readFile(join(dir,'profile','DevToolsActivePort'),'utf8')).split('\n')[0].trim();}catch{if(browser.exitCode!==null)break;await delay(100);}}
  if(!port)throw new Error('Browser did not start: '+stderr.slice(-1000));
  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(4000)})).json();
  const target=tabs.find(t=>t.type==='page');
