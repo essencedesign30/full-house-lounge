@@ -373,3 +373,45 @@ test('Local delivery targets only the configured private chat and cannot replay 
  assert.deepEqual((result.body as any).messages.map((x:any)=>x.delivery),['sent','preview']);
  assert.ok(!JSON.stringify(result.body).includes('123:fake'));
 });
+
+for(const pg of pgURL?[false,true]:[false])test('Desktop login, role revocation and TV isolation '+(pg?'PostgreSQL':'SQLite'),async t=>{
+ const {db,staff,user}=await setup(t,pg);
+ const {desktopRoutes}=await import('../src/server/desktop.ts');
+ const {createApiServer}=await import('../src/server/app.ts');
+ const auth={...createAuth({mode:'telegram',botToken:'test',sessionSecret:'x'.repeat(32)}),identify:(v?:string)=>v==='Bearer test'?'tg:100':null};
+ const origin='https://club.example',headers={host:'club.example',origin};
+ const app=createApiServer({...db,close:async()=>{}},auth,origin);
+ desktopRoutes(app,db,auth,origin,'ADMIN','TV');
+ t.after(()=>app.close());
+ const issue=()=>app.inject({method:'POST',url:'/api/desktop/code',headers:{...headers,authorization:'Bearer test'},payload:{}});
+ assert.equal((await issue()).statusCode,403);
+ await staff();
+ const {code}=(await issue()).json();assert.ok(code);
+ const login=()=>app.inject({method:'POST',url:'/admin/login',headers,payload:{code}});
+ const first=await login();
+ assert.equal(first.statusCode,200);assert.equal((await login()).statusCode,403);
+ const cookie=String(first.headers['set-cookie']).split(';')[0];
+ const request=(url:string,payload?:object)=>app.inject({method:payload?'POST':'GET',url,headers:{...headers,cookie},payload});
+ assert.equal((await request('/admin')).body,'ADMIN');
+ assert.equal((await app.inject({url:'/admin/club/',headers})).statusCode,401);
+ const event={...draft(),desktop:true,name:'Тест',entryRub:500,registration:0,coverId:'classic'};
+ const created=await request('/admin/club/event',event);
+ assert.equal(created.statusCode,200,created.body.slice(0,200));
+ assert.ok((await user('tg:101')()).events.some((e:any)=>e.id===event.id));
+ assert.equal((await request('/admin/club/guest',{eventId:event.id,revision:1,name:'Гость'})).statusCode,200);
+ assert.equal((await request('/admin/club/start',{eventId:event.id})).statusCode,200);
+ assert.deepEqual((await request('/admin/club/notifications')).json().messages.map((x:any)=>x.kind),['start','confirm']);
+ if(pg){
+  const clock={version:'v1',index:0,phase:'ready',config:{title:'Тест',rows:[{min:10}]}};
+  const cast=await request('/admin/cast',{action:'start',id:event.id,clock});
+  assert.equal(cast.statusCode,200,cast.body);
+  const key=new URL(cast.json().link).hash.slice(1);
+  assert.equal((await app.inject({url:'/tv/state',headers})).statusCode,403);
+  const view=await app.inject({url:'/tv/state',headers:{...headers,'x-viewer':key}});
+  assert.deepEqual(view.json().clock,clock);
+  assert.equal((await app.inject({url:'/admin/cast',headers:{...headers,'x-viewer':key}})).statusCode,401);
+ }
+ await staff('tg:100','player');
+ assert.equal((await request('/admin/club/')).statusCode,403);
+ assert.notEqual((await request('/admin')).body,'ADMIN');
+});

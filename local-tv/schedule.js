@@ -1,5 +1,5 @@
 // The standalone file keeps its sandbox. Only the loopback preview shares the club API.
-const connected=location.pathname==='/admin'&&location.protocol==='http:';
+const connected=location.pathname==='/admin'&&(location.protocol==='http:'||window.serverDesktop===true);
 const tomorrow=()=>new Date(Date.now()+28*3600000).toISOString().slice(0,10);
 if(connected){
  window.clubProfiles=[];
@@ -19,7 +19,7 @@ if(connected){
    used:t.capacity-t.available,cap:t.capacity,s:t.open?0:(t.rules.registration||1)};
  }
  async function requestClub(path='',body){
-  const res=await fetch('/api/club/manage'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const res=await clubFetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(!res.ok)throw Error(result.message||'Нет доступа к расписанию');
   window.clubProfiles=result.profiles||[];

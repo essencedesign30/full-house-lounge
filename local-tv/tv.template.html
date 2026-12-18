@@ -5,8 +5,8 @@ const serverNow=()=>Date.now()+offset;
 async function poll(){
  const t=Date.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2300);
  try{
- const res=await fetch('/state',{cache:'no-store',signal:controller.signal});
- if(!res.ok)throw Error();const v=await res.json();
+ const res=await fetch(window.serverDesktop?'/tv/state':'/state',{headers:window.serverDesktop?{'X-Viewer':location.hash.slice(1)}:{},cache:'no-store',signal:controller.signal});
+ if(res.status===403){clock=null;connected=false}if(!res.ok)throw Error();const v=await res.json();
  offset=v.now-(t+Date.now())/2;clock=v.clock;connected=true;last=performance.now()
  }catch{}finally{clearTimeout(timeout);setTimeout(poll,330)}
 }
@@ -40,7 +40,7 @@ const btn=document.createElement('button');btn.id='full';btn.textContent='На �
  const c=screen.getContext('2d');
 function loop(now){
  requestAnimationFrame(loop);if(!active||!loaded)return;
- if(!clock){c.fillStyle='black';c.fillRect(0,0,screen.width,screen.height);stamp(c,connected?'Ожидание трансляции':'Подключение к Mac…',screen.width/2,screen.height/2,44);return}
+ if(!clock){c.fillStyle='black';c.fillRect(0,0,screen.width,screen.height);stamp(c,connected?'Ожидание трансляции':(window.serverDesktop?'Подключение к серверу…':'Подключение к Mac…'),screen.width/2,screen.height/2,44);return}
  let v=resolve(clock);
  const {phase,index,rest,seconds}=v,theme=v.config.theme;
  if(lastBg!==theme){makeBackground(theme==='ghost'?ghost:classic);lastBg=theme}

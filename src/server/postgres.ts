@@ -26,6 +26,12 @@ export async function createPostgresStore(connectionString:string):Promise<Store
     for(const {sql,args} of pilotExamples())await db.query(bind(sql),args);
     await db.query('INSERT INTO schema_migrations VALUES(4)');
    }
+   for(const [version,file] of [[6,'006-local-players'],[7,'007-local-seating'],[8,'008-local-notifications'],[9,'009-broadcast']] as const){
+    if((await db.query('SELECT 1 FROM schema_migrations WHERE version=$1',[version])).rowCount)continue;
+    const sql=readFileSync(new URL('./migrations/'+file+'.sql',import.meta.url),'utf8');
+    await db.query(version===8?sql.replace('id INTEGER PRIMARY KEY','id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY'):sql);
+    await db.query('INSERT INTO schema_migrations VALUES($1)',[version]);
+   }
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   await ensureUser(DEV_USER);
@@ -41,5 +47,7 @@ export async function createPostgresStore(connectionString:string):Promise<Store
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  };
  const find=async(userId:string,id:string)=>{const q=await pool.query('SELECT * FROM attempts WHERE user_id=$1 AND attempt_id=$2',[userId,id]);return q.rows[0]?fromRow(q.rows[0]):undefined;};
- return {club,ensureUser,find,async save(row:SavedAttempt){await pool.query('INSERT INTO attempts(user_id,attempt_id,scenario_id,scenario_version,action,result_json,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',[row.userId,row.input.attemptId,row.input.scenarioId,row.input.version,row.input.action,JSON.stringify(row.result),row.createdAt]);const saved=await find(row.userId,row.input.attemptId);if(!saved)throw new Error('Persistence failed');return saved;},async history(id){const q=await pool.query('SELECT * FROM attempts WHERE user_id=$1 ORDER BY created_at DESC,attempt_id DESC',[id]);return q.rows.map(fromRow);},async close(){await pool.end();}};
+ return {club,ensureUser,find,async saveProfile(id,nickname,name){
+  await club(q=>q('INSERT INTO local_profiles VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET nickname=excluded.nickname,display_name=excluded.display_name',id,nickname,name));
+ },async save(row:SavedAttempt){await pool.query('INSERT INTO attempts(user_id,attempt_id,scenario_id,scenario_version,action,result_json,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',[row.userId,row.input.attemptId,row.input.scenarioId,row.input.version,row.input.action,JSON.stringify(row.result),row.createdAt]);const saved=await find(row.userId,row.input.attemptId);if(!saved)throw new Error('Persistence failed');return saved;},async history(id){const q=await pool.query('SELECT * FROM attempts WHERE user_id=$1 ORDER BY created_at DESC,attempt_id DESC',[id]);return q.rows.map(fromRow);},async close(){await pool.end();}};
 }

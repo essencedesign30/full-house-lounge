@@ -27,11 +27,11 @@ if(connected){
  async function refresh(){
   if(pane.hidden)return;
   try{
-   const res=await fetch('/api/club/manage/notifications');
+   const res=await clubFetch('/notifications');
    if(!res.ok)throw Error();
    const data=await res.json();
    if(pane.hidden)return;
-   $('#noticeMode').textContent=data.enabled?'Telegram · только разрешённые тестовые чаты':'Локальный режим · отправка в Telegram выключена';
+   $('#noticeMode').textContent=data.enabled?(data.serverDesktop?'Telegram · доставка включена':'Telegram · только разрешённые тестовые чаты'):'Отправка в Telegram выключена';
    if(JSON.stringify(data.messages)!==JSON.stringify(messages)){messages=data.messages;paintNotices()}
   }catch{if(!pane.hidden)$('#noticeMode').textContent='Не удалось загрузить журнал'}
  }
@@ -49,7 +49,7 @@ if(connected){
  setInterval(refresh,3500);
  window.notifyStart=async id=>{
   try{
-   const res=await fetch('/api/club/manage/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({eventId:id})});
+   const res=await clubFetch('/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({eventId:id})});
    if(!res.ok)throw Error();
   }catch{toast('Таймер запущен. Не удалось подтвердить уведомления о старте.')}
  }

@@ -10,3 +10,12 @@
 **/.env*
 **/*.key
 **/*.pem
+
+!local-tv/
+local-tv/**
+!local-tv/*.js
+!local-tv/build.cjs
+!local-tv/*.css
+!local-tv/*.template.html
+!local-tv/assets/
+!local-tv/assets/**

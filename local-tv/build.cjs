@@ -1,8 +1,10 @@
 const fs = require('node:fs');
 const {randomBytes} = require('node:crypto');
 process.chdir(__dirname);
-fs.mkdirSync('runtime', {recursive:true, mode:0o700});
-if (!fs.existsSync('runtime/access')) {
+const server=process.argv.includes('--server');
+const output=server?'../dist/desktop':'runtime';
+fs.mkdirSync(output, {recursive:true, mode:0o700});
+if (!server&&!fs.existsSync('runtime/access')) {
   fs.writeFileSync('runtime/access', randomBytes(32).toString('hex'), {mode:0o600, flag:'wx'});
 }
 for (const name of ['admin','tv']) {
@@ -16,9 +18,9 @@ for (const name of ['admin','tv']) {
     .replace(/{{([\w.]+)}}/g, (_,asset) => {
       if (asset === 'CONTROL_KEY') {
         if (name !== 'admin') throw Error('Private key in TV template');
-        return fs.readFileSync('runtime/access','utf8');
+        if(server)return '';return fs.readFileSync('runtime/access','utf8');
       }
       return fs.readFileSync('assets/'+asset,'base64');
     });
-  fs.writeFileSync('runtime/'+name+'.html',page,{mode:0o600});
+  fs.writeFileSync(output+'/'+name+'.html',server?page.replace('<script>','<script>window.serverDesktop=true;'):page,{mode:server?0o644:0o600});
 }

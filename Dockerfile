@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY web ./web
 COPY vite.config.ts tsconfig.json ./
+COPY local-tv ./local-tv
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim

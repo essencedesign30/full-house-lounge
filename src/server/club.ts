@@ -71,7 +71,7 @@ async function playerStanding(q:Query,userId:string){
   points:row.score==null?null:Number(row.score)/100};
 }
 
-export async function clubApi(store:Store,userId:string,localManager:boolean,method:string,path:string,body:unknown,clock=Date.now){
+export async function clubApi(store:Store,userId:string,localManager:boolean,method:string,path:string,body:unknown,clock=Date.now,serverDesktop=false){
  try{
   return await store.club(async q=>{
    const row=(await q('SELECT role FROM users WHERE id=?',userId))[0];
@@ -91,9 +91,9 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await q('INSERT INTO pilot_audit(id,actor_id,action,event_id,target_id,before_json,after_json,created_at) VALUES (?,?,?,?,?,?,?,?)',
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
-   const desktop=localManager&&userId===DEV_USER&&admin&&!!store.saveProfile;
+   const desktop=admin&&manage&&!!store.saveProfile&&(serverDesktop||localManager&&userId===DEV_USER);
    if(desktop&&method==='GET'&&path==='/api/club/manage/notifications'){
-    return {status:200,body:{messages:await noticeList(q),enabled:!!store.localRecipient}};
+    return {status:200,body:{messages:await noticeList(q),enabled:!!store.localRecipient,serverDesktop}};
    }
    if(desktop&&method==='POST'&&path==='/api/club/manage/start'){
     const event=await eventById(b.eventId);
@@ -122,7 +122,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     const change=await updateSeat(q,event,b,stamp);
     if(change.next.out)await releasePosition(q,event.id,change.old.id);
     await audit('seat',event.id,change.old.id,change.old,change.next);
-   }else if(method==='POST'&&path==='/api/club/manage/guest'&&localManager&&userId===DEV_USER){
+   }else if(method==='POST'&&path==='/api/club/manage/guest'&&desktop){
     const event=await eventById(b.eventId);checkRevision(event.revision);
     if(!eventTime(event,now).open||event.rules.kind!=='Турнир'||await reserved(event.id)>=event.capacity)
      throw new ClubError(409,'Регистрация закрыта или мест больше нет.');
@@ -143,7 +143,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await audit('guest',event.id,id,null,{name:b.name.trim()});
      if(desktop)await notifier(q,store,event,stamp)('confirm',id);
     }
-   }else if(method==='POST'&&path==='/api/club/manage/archive'&&localManager&&userId===DEV_USER){
+   }else if(method==='POST'&&path==='/api/club/manage/archive'&&desktop){
     const event=await eventById(b.id);checkRevision(event.revision);
     if(event.rules.kind!=='Турнир'||eventTime(event,now).started||await reserved(event.id))
      throw new ClubError(409,'Удалить можно только будущий турнир без заявок.');
@@ -189,7 +189,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     let rules:Event['rules']|undefined=source?.rules??templates.find(t=>t.id===b.templateId);
     if(!rules)throw new ClubError(400,'Выбери один из шаблонов.');
     if(b.desktop===true){
-     if(!localManager||userId!==DEV_USER)throw new ClubError(403,'Только для локального пульта.');
+     if(!desktop)throw new ClubError(403,'Нужен вход через панель управления.');
      const template=templates.find(t=>t.id===b.templateId&&t.kind==='Турнир');
      if(!template||rules.kind!=='Турнир'||typeof b.name!=='string'||!b.name.trim()||b.name.length>45||
         typeof b.entryRub!=='number'||!Number.isInteger(b.entryRub)||b.entryRub<0||b.entryRub>9999999||

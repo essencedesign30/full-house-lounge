@@ -34,7 +34,7 @@ export function localTelegram(env:NodeJS.ProcessEnv){
   if(player===DEV_USER&&/^[1-9]\d{0,15}$/.test(demo))return demo;
   return player.startsWith('tg:')&&allowed.has(player.slice(3))?player.slice(3):null;
  }
- return {target,enabled,token};
+ return {target,enabled,token,test:true};
 }
 export function notifier(q:Query,store:Store,event:Event,stamp:string){
  return async(kind:Kind,id:string,spot?:Spot,stats?:Stats)=>{
@@ -75,7 +75,7 @@ export async function dispatchOne(store:Store,settings:ReturnType<typeof localTe
  try{
   const response=await request('https://api.telegram.org/bot'+settings.token+'/sendMessage',{
    method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(8000),
-   body:JSON.stringify({chat_id:item.target,text:'[Локальный тест]\n'+item.body})
+   body:JSON.stringify({chat_id:item.target,text:(settings.test?'[Локальный тест]\n':'')+item.body})
   });
   const result=await response.json() as {ok?:boolean};
   reason=response.ok&&result.ok===true?null:'Telegram · HTTP '+response.status;

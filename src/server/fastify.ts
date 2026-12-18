@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {desktopRoutes,telegramDelivery} from './desktop.ts';
 import { createApiServer } from './app.ts';
 import { createPostgresStore } from './postgres.ts';
 import { authFromEnv } from './auth.ts';
@@ -15,9 +17,14 @@ const store=await createPostgresStore(process.env.DATABASE_URL);
 const app=createApiServer(store,auth,publicOrigin,true);
 try{
  if(production)serveBundle(app);
+ if(production&&auth.mode==='telegram'&&process.env.FHL_DESKTOP==='yes'){
+  const page=(name:string)=>readFileSync(new URL('../../dist/desktop/'+name+'.html',import.meta.url),'utf8');
+  desktopRoutes(app,store,auth,publicOrigin!,page('admin'),page('tv'));
+  if(process.env.FHL_TELEGRAM_DELIVERY==='yes')telegramDelivery(app,store,process.env.TELEGRAM_BOT_TOKEN!);
+ }
  const register=production && auth.mode==='telegram' && publicOrigin==='https://fullhouse.89.125.129.54.sslip.io'
   ?installTelegram(app,publicOrigin,process.env.TELEGRAM_BOT_TOKEN!):null;
- if(register)app.get('/api/health',async()=>({ok:true,mode:auth.mode,version:'0.4.5',telegramStart:true}));
+ if(production)app.get('/api/health',async()=>({ok:true,mode:auth.mode,version:'0.4.5',telegramStart:!!register,desktop:process.env.FHL_DESKTOP==='yes'}));
  await app.listen({host:production?'0.0.0.0':'127.0.0.1',port});
  if(register){
   const connect=async(attempt:number)=>{

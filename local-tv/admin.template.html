@@ -216,13 +216,13 @@ if(tv){
 }
 setInterval(()=>{if(!active||dirty)return;const s=read(id);if(s?.version!==clock?.version){clock=s;if(!tv&&s){lastVersion=s.version;sync()}}},180);
 if(!tv){
- const endpoint='http://127.0.0.1:8789/cast',headers={'X-Control':'{{CONTROL_KEY}}'};
+ const endpoint=window.serverDesktop?'/admin/cast':'http://127.0.0.1:8789/cast',headers=window.serverDesktop?{'Content-Type':'application/json'}:{'X-Control':'{{CONTROL_KEY}}'};
  let status={},sending=false,online=false;
  const bar=$('#broadcast'),cast=$('#castBtn'),address=$('#address'),message=$('#message');
  function ui(){
   let live=status.id===id&&online;
   address.textContent=online?status.link:'Сервер недоступен';address.href=online?status.link:'#';
-  message.textContent=!online?'Запустите Start-TV.command':status.id?'В эфире · '+status.title:'Ожидание трансляции';
+  message.textContent=!online?(window.serverDesktop?'Нет связи с сервером':'Запустите Start-TV.command'):status.id?'В эфире · '+status.title:'Ожидание трансляции';
   cast.disabled=!online||dirty||live;cast.textContent=live?'В эфире':'На ТВ';
   $('#stopTV').hidden=!online||!status.id;$('#copyTV').disabled=!online;
  }
@@ -230,10 +230,13 @@ if(!tv){
   if(sending){if(action)setTimeout(()=>refresh(action),120);return}sending=true;
   try{
    const stored=read(status.id);
-   if(!action&&status.id&&stored&&stored.version!==status.version)action='update';
+   if(!window.serverDesktop&&!action&&status.id&&stored&&stored.version!==status.version)action='update';
    const target=action==='update'?status.id:id;
    const res=await fetch(endpoint,{headers,signal:AbortSignal.timeout(2400),...(action?{method:'POST',body:JSON.stringify({action,id:target,clock:read(target)})}:{})});
-   if(!res.ok)throw Error();status=await res.json();online=true
+   if(window.serverDesktop&&(res.status===401||res.status===403))return location.reload();if(!res.ok)throw Error();status=await res.json();online=true;
+   if(window.serverDesktop&&status.clock&&!action&&status.version!==read(status.id)?.version){
+    localStorage.setItem('clock:'+status.id,JSON.stringify(status.clock))
+   }
   }catch{online=false}finally{sending=false;ui()}
  }
  cast.onclick=()=>{if(!status.id||confirm('Переключить телевизор на выбранный турнир?'))refresh('start')};
@@ -278,7 +281,18 @@ function loop(now){
 }
 Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=true;requestAnimationFrame(loop)})
 
-})();{{schedule.js}}
+})();
+const clubFetch=async(path,options)=>{
+ const res=await fetch(window.serverDesktop?'/admin/club/'+path.replace(/^\//,''):'/api/club/manage'+path,options);
+ if(window.serverDesktop&&(res.status===401||res.status===403))location.reload();
+ return res;
+};
+if(window.serverDesktop){
+ const logout=document.createElement('button');logout.textContent='Выйти';
+ logout.onclick=async()=>{await fetch('/admin/logout',{method:'POST'});location.reload()};
+ $('header').append(logout)
+}
+{{schedule.js}}
 {{card.js}}
 {{players.js}}
 {{notifications.js}}

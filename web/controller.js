@@ -13,7 +13,7 @@ export function createController(paint) {
  async function load(){
   token=null;update({page:'loading',error:''});
   try{
-   const health=await request('health');update({mode:health.mode,player:getPlayer(),member:null});
+   const health=await request('health');update({desktop:health.desktop===true,mode:health.mode,player:getPlayer(),member:null});
    if(health.mode==='telegram'){
     const mini=globalThis.Telegram?.WebApp,initData=mini?.initData;
     if(!initData)throw new Error('TELEGRAM_REQUIRED');
@@ -102,6 +102,12 @@ export function createController(paint) {
  }
  const memberOf=data=>({standing:data.standing,events:data.events.filter(t=>t.mine).map(({mine,finishedAt,rules,startsAt})=>({mine,finishedAt,rules,startsAt}))});
  const actions={
+  async desktopCode(){
+   try{
+    const {code}=await request('desktop/code',{method:'POST',body:'{}'});
+    alert('Введите код '+code+' на '+location.origin+'/admin в течение двух минут. Никому его не сообщайте.');
+   }catch{alert('Не удалось получить код. Откройте мини-апп заново.')}
+  },
   async refreshSeating(){
    if(state.busy||state.page!=='club'||state.club?.managing||state.club?.confirm||!['event','list'].includes(state.club?.screen))return;
    const previous=state.club;

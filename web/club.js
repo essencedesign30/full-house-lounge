@@ -203,7 +203,7 @@ export function clubView(h,state,a){
   return div('club-stack',managing?div('club-capacity',title('Управление','АСТРАХАНЬ · UTC+4'),
    small('К игроку',()=>a.loadClub(false,{screen:'list'}))):welcome(),
    !managing?(next?tournament(next,true):practiceCover()):null,
-   managing?div('club-stack',btn('Создать событие',()=>editor('create'),'button'),
+   managing?div('club-stack',state.desktop?btn('Код для входа в админку',a.desktopCode):null,btn('Создать событие',()=>editor('create'),'button'),
     div('club-pair',btn('Итоги турниров',()=>go('archive')),btn('Журнал действий',()=>go('log')))):null,
    div('club-capacity schedule-head',el('h2',null,'Расписание'),
     btn(el('span',{className:'refresh-link'},el('svg',{viewBox:'0 0 24 24',width:14,height:14,fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},el('path',{d:'M21 4V10H15 M20.5 10A8.5 8.5 0 1 0 20 16'})),'Обновить'),refresh,'club-link')),
