@@ -26,7 +26,7 @@ export async function createPostgresStore(connectionString:string):Promise<Store
     for(const {sql,args} of pilotExamples())await db.query(bind(sql),args);
     await db.query('INSERT INTO schema_migrations VALUES(4)');
    }
-   for(const [version,file] of [[6,'006-local-players'],[7,'007-local-seating'],[8,'008-local-notifications'],[9,'009-broadcast'],[10,'010-publication'],[11,'011-structures']] as const){
+   for(const [version,file] of [[6,'006-local-players'],[7,'007-local-seating'],[8,'008-local-notifications'],[9,'009-broadcast'],[10,'010-publication'],[11,'011-structures'],[12,'012-access']] as const){
     if((await db.query('SELECT 1 FROM schema_migrations WHERE version=$1',[version])).rowCount)continue;
     const sql=readFileSync(new URL('./migrations/'+file+'.sql',import.meta.url),'utf8');
     await db.query(version===8?sql.replace('id INTEGER PRIMARY KEY','id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY'):sql);

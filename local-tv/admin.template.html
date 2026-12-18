@@ -284,7 +284,7 @@ Promise.all([ghost.decode(),classic.decode(),logo.decode()]).then(()=>{loaded=tr
 })();
 const clubFetch=async(path,options)=>{
  const res=await fetch(window.serverDesktop?'/admin/club/'+path.replace(/^\//,''):'/api/club/manage'+path,options);
- if(window.serverDesktop&&(res.status===401||res.status===403))location.reload();
+ if(window.serverDesktop&&(res.status===401||res.status===403&&path!=='/access'))location.reload();
  return res;
 };
 if(window.serverDesktop){
@@ -297,4 +297,5 @@ if(window.serverDesktop){
 {{players.js}}
 {{notifications.js}}
 {{structures.js}}
+{{access.js}}
 </script></html>

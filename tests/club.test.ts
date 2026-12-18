@@ -461,3 +461,32 @@ for(const pg of pgURL?[false,true]:[false])test('Structure snapshots survive edi
  assert.equal(result.structures,undefined);
  assert.deepEqual(result.events.find((e:any)=>e.id===event.id).rules.structure.rows,rows);
 });
+
+for(const pg of pgURL?[false,true]:[false])test('Owner changes access and invalidates codes and sessions '+(pg?'PostgreSQL':'SQLite'),async t=>{
+ const {db,staff}=await setup(t,pg);
+ const {desktopRoutes}=await import('../src/server/desktop.ts');
+ const {createApiServer}=await import('../src/server/app.ts');
+ await staff('tg:100','owner');await staff('tg:101','player');await staff('tg:102','owner');
+ const auth={...createAuth({mode:'telegram',botToken:'test',sessionSecret:'x'.repeat(32)}),identify:(v?:string)=>v||null};
+ const origin='https://club.example',headers={host:'club.example',origin};
+ const app=createApiServer({...db,close:async()=>{}},auth,origin);
+ desktopRoutes(app,db,auth,origin,'ADMIN','TV');t.after(()=>app.close());
+ const issue=async(authorization:string)=>(await app.inject({method:'POST',url:'/api/desktop/code',headers:{...headers,authorization},payload:{}})).json();
+ const login=(payload:object)=>app.inject({method:'POST',url:'/admin/login',headers,payload});
+ const session=async(id:string)=>String((await login(await issue(id))).headers['set-cookie']).split(';')[0];
+ const access=(cookie:string,payload?:object)=>app.inject({method:payload?'POST':'GET',url:'/admin/club/access',headers:{...headers,cookie},payload});
+ const owner=await session('tg:100'),grant={id:'tg:101',role:'manager',revision:0};
+ assert.equal((await access(owner,{...grant,id:'tg:100'})).statusCode,400);
+ assert.equal((await access(owner,{...grant,id:'tg:102'})).statusCode,403);
+ assert.equal((await access(owner,{...grant,role:'owner'})).statusCode,400);
+ assert.equal((await access(owner,grant)).statusCode,200);
+ const manager=await session(grant.id),code=await issue(grant.id);
+ assert.equal((await access(manager)).statusCode,403);
+ assert.equal((await access(manager,{...grant,revision:1,role:'administrator'})).statusCode,403);
+ assert.equal((await access(owner,{...grant,role:'player'})).statusCode,409);
+ const revoke=await access(owner,{...grant,role:'player',revision:1});
+ assert.equal(revoke.json().history.length,2);
+ assert.equal((await access(owner,{...grant,revision:2})).statusCode,200);
+ assert.equal((await login(code)).statusCode,403);
+ assert.equal((await access(manager)).statusCode,401);
+});

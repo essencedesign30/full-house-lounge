@@ -94,3 +94,13 @@ dialog:has(#structureEditor){width:min(810px,94vw)}
 #structureEditor #stageError{margin:0;color:#ffaba0}
 #structureInfo,#stageTotal,#tpl small{color:#d3bc91;font-size:13px}
 #structureChoice{margin-top:0}
+dialog:has(#accessPanel){width:min(720px,94vw)}
+#accessPanel p{color:#d8d1bc;line-height:1.45}
+#accessPanel .demoNote,#accessPanel summary,.accessRow b{color:#eac67e}
+#accessPanel summary{cursor:pointer;padding:12px 0}
+#accountRows{margin-top:16px;max-height:39vh;overflow:auto}
+.accessRow{display:grid;grid-template-columns:1fr 192px 122px;gap:12px;align-items:center;padding:15px 0;border-top:var(--b);overflow-wrap:anywhere}
+.accessRow small{display:block;color:#b5c5b9;margin-top:5px}
+#accessPanel select,#accessPanel button,#accessPanel input{margin:0;height:40px}
+#accessPanel button:disabled{opacity:.42}
+#accessPanel [role=status]{color:#ffb09c}

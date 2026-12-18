@@ -57,6 +57,10 @@ export function desktopRoutes(app:FastifyInstance,store:Store,auth:Auth,origin:s
   const suffix=r.url.split('?')[0].slice('/admin/club/'.length);
   if(!/^[a-z]*$/.test(suffix))return p.code(404).send({});
   const result=await clubApi(store,id,false,r.method,'/api/club/manage'+(suffix?'/'+suffix:''),r.body,Date.now,true);
+  if(suffix==='access'&&r.method==='POST'&&result.status===200){
+   const target=(r.body as {id:string}).id;
+   for(const grants of [codes,sessions])for(const [key,g] of grants)if(g.id===target)grants.delete(key);
+  }
   return p.code(result.status).send(result.body);
  }});
  app.get('/tv',async(_,p)=>p.type('text/html; charset=utf-8').send(tv));

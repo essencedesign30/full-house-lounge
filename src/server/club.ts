@@ -1,3 +1,4 @@
+import {accessPanel} from './access.ts';
 import {listStructures,saveStructure} from './structures.ts';
 import {ranking} from './ranking.ts';
 import {notifier,noticeList} from './local-notifications.ts';
@@ -94,6 +95,11 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
    const desktop=admin&&manage&&!!store.saveProfile&&(serverDesktop||localManager&&userId===DEV_USER);
+   if(path==='/api/club/manage/access'){
+    const demo=localManager&&userId===DEV_USER&&!serverDesktop;
+    if(!desktop||(!demo&&row?.role!=='owner'))throw new ClubError(403,'Доступно только владельцу.');
+    return accessPanel(q,userId,demo,method==='POST'?b:null,stamp);
+   }
    if(desktop&&method==='GET'&&path==='/api/club/manage/notifications'){
     return {status:200,body:{messages:await noticeList(q),enabled:!!store.localRecipient,serverDesktop}};
    }
