@@ -46,13 +46,14 @@ export function clubView(h,state,a){
     div('eyebrow',r.kind+' · Астрахань'),el('h2',null,r.name)):
     div('club-stack',div('eyebrow',r.kind+' · Астрахань'),el('h2',null,r.name)),
    el('time',{dateTime:t.startsAt},stamp(t.startsAt)),!t.finishedAt?p(r.description,'club-description'):null,
-   div('club-capacity',el('strong',null,t.finishedAt?'Завершено · участвовали '+t.attended:count(t)),el('span',null,r.minutes+' мин / уровень')),
+   div('club-capacity',el('strong',null,t.finishedAt?'Завершено · участвовали '+t.attended:count(t)),el('span',null,r.structure?r.structure.title:r.minutes+' мин / уровень')),
    t.finishedAt?null:!t.open&&t.started?p('Запись завершена.'):p(r.lateMinutes?'Запись до '+time(new Date(Date.parse(t.startsAt)+r.lateMinutes*60000))+' по Астрахани с учётом поздней регистрации.':'Запись закрывается в момент старта.'),
    el('details',{className:'club-rules'},el('summary',null,'Как проходит встреча'),
     p('На старте у каждого '+r.stack.toLocaleString('ru-RU')+' учебных фишек.'),
+    r.structure?div('club-stack',...r.structure.rows.map(x=>p((x.rest?'Перерыв':x.sb+' / '+x.bb+' · Анте '+x.ante)+' · '+x.min+' мин'))):div('club-stack',
     p('Блайнды — обязательные ставки двух игроков. Каждые '+r.minutes+' минут они растут.'),
     p(r.levels.join('  →  '),'club-levels'),p('Перерыв — '+r.breaks.toLowerCase()+'.'),
-    p('Анте (дополнительный обязательный взнос) — '+r.ante.toLowerCase()+'.'),
+    p('Анте (дополнительный обязательный взнос) — '+r.ante.toLowerCase()+'.')),
     p('Повторный вход — '+r.rebuys.toLowerCase()+'. Дополнительные фишки — '+r.addons.toLowerCase()+'.')));
  }
  function booking(t,r,action){

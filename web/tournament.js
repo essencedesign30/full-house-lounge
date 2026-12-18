@@ -113,7 +113,7 @@ export function tournamentCard(h,t,state,a,{nearest=false,booking,status,code}){
     unit(hours,'ч'),span('tour-colon',':'),unit(minutes,'мин'),span('tour-colon',':'),unit(seconds,'сек')));
  };
  const late=rules.lateMinutes>0?
-  (rules.lateMinutes%rules.minutes===0?'до конца '+rules.lateMinutes/rules.minutes+'-го уровня':'до '+formatTime(t.closesAt)):'Нет';
+  (!rules.structure&&rules.lateMinutes%rules.minutes===0?'до конца '+rules.lateMinutes/rules.minutes+'-го уровня':'до '+formatTime(t.closesAt)):'Нет';
  return h('article',{className:'tour-card'+(nearest?' is-featured':' is-listing')+(expanded?' is-expanded':''),'aria-labelledby':'title-'+t.id,key:t.id},
   div('tour-main',
    div('tour-intro',
@@ -138,9 +138,10 @@ export function tournamentCard(h,t,state,a,{nearest=false,booking,status,code}){
      stat('Ребай',rules.rebuys),stat('Аддон',rules.addons),stat('Макс. игроков',t.capacity)),
     h('h3',null,'Описание'),h('p',null,rules.description),
     h('details',{className:'tour-structure'},h('summary',null,'Структура турнира'),
+     rules.structure?h('div',null,h('strong',null,rules.structure.title),...rules.structure.rows.map((r,i)=>h('p',{key:i},(r.rest?'Перерыв':r.sb+' / '+r.bb+' · Анте '+r.ante)+' · '+r.min+' мин'))):h('div',null,
      h('p',null,'Уровень — '+rules.minutes+' мин. '+(rules.lateMinutes?'Запись до '+formatTime(t.closesAt)+' по Астрахани.':'Запись до старта.')),
      h('p',null,'Блайнды — '+rules.levels.join(' → ')+'.'),
-     h('p',null,'Перерыв — '+rules.breaks.toLowerCase()+'. Анте — '+rules.ante.toLowerCase()+'.'))),
+     h('p',null,'Перерыв — '+rules.breaks.toLowerCase()+'. Анте — '+rules.ante.toLowerCase()+'.')))),
    active&&r.position?h('div',{className:'my-position',role:'status'},span('','Ваше место'),h('strong',null,'Стол '+r.position.table+' · Место '+r.position.seat)):null,
    active?div('tour-status',h('span',{role:'status'},status(r)+' · '+code(r.id)),
     btn('tour-sync','Обновить статус',()=>a.loadClub(false))):null,

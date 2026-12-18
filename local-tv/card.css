@@ -81,3 +81,16 @@ body.inCard #desk[data-tab="3"] #plan{max-height:34vh}
 .noticeRow.picked{background:#113928;box-shadow:inset 3px 0 #eaba67}
 #noticePreview{margin:18px 0}.bubble{white-space:pre-line;background:#103b2a;border:var(--b);border-radius:15px 15px 15px 2px;padding:20px;line-height:1.7;margin:16px 0;overflow-wrap:anywhere}
 .bubble::first-line{color:var(--g);font-weight:bold}#notices small{line-height:1.5}#notices .empty{padding:22px 4px}
+dialog:has(#structureEditor){width:min(810px,94vw)}
+#structureEditor{display:grid;gap:12px}
+.stageLine{display:grid;grid-template-columns:90px repeat(3,minmax(78px,1fr)) 76px 120px;gap:9px;align-items:center;color:#ecd299;font-size:15px}
+#stageRows{max-height:42vh;overflow:auto}
+#stageRows .stageLine{border-top:var(--b);padding:7px 0}
+#stageRows input{min-width:0;width:100%;margin:0;padding:7px}
+#stageRows button:disabled{opacity:.25}
+#stageRows .pauseStage{background:#16372c;color:#94eac3}
+#structureEditor button{width:auto;margin:0;padding:9px}
+#structureEditor #saveStructure{padding:10px 20px}
+#structureEditor #stageError{margin:0;color:#ffaba0}
+#structureInfo,#stageTotal,#tpl small{color:#d3bc91;font-size:13px}
+#structureChoice{margin-top:0}

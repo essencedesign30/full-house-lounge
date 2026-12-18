@@ -22,7 +22,7 @@ if(connected){
   const res=await clubFetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(!res.ok)throw Error(result.message||'Нет доступа к расписанию');
-  window.clubProfiles=result.profiles||[];
+  window.clubProfiles=result.profiles||[];window.updateStructures?.(result.structures||[]);
   for(const t of result.events)if(t.chips!=null&&!t.finishedAt)timerBridge.setChips(t.id,t.chips);
   return result.events.filter(t=>t.rules.kind==='Турнир').map(convert);
  }
@@ -59,7 +59,7 @@ if(connected){
   saving=true;busy=true;$('#submitBtn').disabled=true;
   try{
    const events=await requestClub(action==='archive'?'/archive':'/event',{
-    desktop:true,action,id:e.id,revision:e.revision,name:e.n,capacity:e.cap,entryRub:e.fee,registration:e.s,
+    ...(action==='create'?window.structureFields?.():{}),desktop:true,action,id:e.id,revision:e.revision,name:e.n,capacity:e.cap,entryRub:e.fee,registration:e.s,
     startsAt:new Date(e.day+'T'+e.hour+':00+04:00').toISOString(),templateId:e.level?'turbo':'classic',
     coverId:['classic','mystery-bounty','ghost-seat'][e.m]||(e.level?'turbo':'classic')
    });

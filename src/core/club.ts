@@ -9,7 +9,7 @@ export const templates = [
   description:'Обязательные ставки растут каждые 10 минут. Потренируемся принимать решения с небольшим запасом фишек.',
   stack:10000,lateMinutes:20,levels:['100 / 200','200 / 400','400 / 800','600 / 1 200','1 000 / 2 000'],minutes:10,breaks:'5 минут после третьего уровня',ante:'Без анте',rebuys:'До конца второго уровня',addons:'На первом перерыве'}
 ];
-export type Rules=typeof templates[number]&{coverId?:string;entryRub?:number;registration?:number;archived?:boolean};
+export type Rules=typeof templates[number]&{structure?:{id:string;title:string;revision:number;rows:({min:number;rest:true}|{min:number;sb:number;bb:number;ante:number})[]};coverId?:string;entryRub?:number;registration?:number;archived?:boolean};
 export type Event={publishedAt?:string|null;id:string;rules:Rules;startsAt:string;capacity:number;finishedAt:string|null;revision:number};
 export type Registration={id:string;status:'pending'|'confirmed'|'cancelled';attended:boolean;revision:number};
 

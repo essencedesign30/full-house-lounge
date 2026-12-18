@@ -434,3 +434,30 @@ for(const pg of pgURL?[false,true]:[false])test('Desktop login, role revocation 
  assert.equal((await request('/admin/club/')).statusCode,403);
  assert.notEqual((await request('/admin')).body,'ADMIN');
 });
+
+for(const pg of pgURL?[false,true]:[false])test('Structure snapshots survive edits and deletion '+(pg?'PostgreSQL':'SQLite'),async t=>{
+ const {db,user,staff}=await setup(t,pg);
+ await staff();
+ const {clubApi}=await import('../src/server/club.ts');
+ const call=async(path:string,body:any,status=200,id='tg:100')=>{
+  const r=await clubApi(db,id,false,'POST','/api/club/manage/'+path,body,Date.now,true);
+  assert.equal(r.status,status,JSON.stringify(r.body).slice(0,120));
+  return r.body as any;
+ };
+ const rows=[{sb:50,bb:100,ante:0,min:18},{rest:true,min:7},{sb:100,bb:200,ante:200,min:12}];
+ const input={title:'Клубный',action:'create',rows};
+ await call('structures',input,403,'tg:101');
+ await call('structures',{...input,rows:rows.slice(1)},400);
+ await call('structures',{...input,rows:[{...rows[0],bb:1}]},400);
+ const [s]=(await call('structures',input)).structures;
+ const event={...draft(),desktop:true,name:'Тест',entryRub:0,registration:0,structureId:s.id,structureRevision:s.revision};
+ await call('event',event);
+ const change={...s,action:'edit',rows:[rows[0]]};
+ await call('structures',change);
+ await call('structures',change,409);
+ await call('event',{...event,id:randomUUID()},409);
+ await call('structures',{...s,action:'delete',revision:2});
+ const result=await user('tg:101')();
+ assert.equal(result.structures,undefined);
+ assert.deepEqual(result.events.find((e:any)=>e.id===event.id).rules.structure.rows,rows);
+});

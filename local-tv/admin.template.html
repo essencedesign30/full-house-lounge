@@ -69,7 +69,7 @@ function fill(e,i=-1){dlg.close();if(!data.on[e.m])return toast('Сначала 
 function resetForm(){const m=data.on.indexOf(true);fill({...initial[0],n:names[m],m,fee:5000,cap:9,day:connected?tomorrow():'2027-01-26',hour:'19:00',level:0})}
 function draft(){return {n:$('#name').value.trim(),m:+$('#mode').value,fee:+$('#fee').value,day:$('#day').value,hour:$('#hour').value,cap:+$('#cap').value,level:$('#structure').selectedIndex,s:state,used:edit<0?0:data.events[edit].used}}
 f.onsubmit=ev=>{ev.preventDefault();let e=draft();e.id=edit<0?crypto.randomUUID():data.events[edit].id;if(!e.n)return toast('Введите название');if(e.cap<e.used)return toast('Лимит меньше числа регистраций');if(e.cap===e.used)e.s=1;let msg=edit<0?'Турнир создан':'Изменения сохранены';if(edit<0)data.events.push(e);else data.events[edit]=e;data.events.sort((a,b)=>(a.day+a.hour).localeCompare(b.day+b.hour));showAll=true;resetForm();save(msg)};
-function advanced(){modal('Расширенные настройки','<label>Статус<select id="st">'+statusNames.map((s,i)=>'<option '+(i===state?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Структура блайндов<select id="lev">'+$('#structure').innerHTML+'</select></label>'+act('Применить','applyAdvanced()'));$('#lev').selectedIndex=$('#structure').selectedIndex}
+function advanced(){if(window.structureFields){modal('Расширенные настройки','<label>Статус<select id="st">'+statusNames.map((s,i)=>'<option '+(i===state?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+act('Применить',"state=document.getElementById('st').selectedIndex;dlg.close();paint()"));return}modal('Расширенные настройки','<label>Статус<select id="st">'+statusNames.map((s,i)=>'<option '+(i===state?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Структура блайндов<select id="lev">'+$('#structure').innerHTML+'</select></label>'+act('Применить','applyAdvanced()'));$('#lev').selectedIndex=$('#structure').selectedIndex}
 function applyAdvanced(){state=$('#st').selectedIndex;$('#structure').selectedIndex=$('#lev').selectedIndex;dlg.close();paint()}
 function templates(){modal('Шаблоны турниров',data.templates.map((e,i)=>'<div class="item"><button onclick="fill(data.templates['+i+'])">'+esc(e.title)+'</button><button onclick="template('+i+')">'+icons.Pencil+'</button></div>').join('')+act('Создать из текущей формы','template()'))}
 function template(i=-1,copy=false){if(i<0&&!f.reportValidity())return;modal('Шаблон турнира','<label>Название<input id="tn" maxlength="35" value="'+esc(i<0?draft().n:data.templates[i].title+(copy?' копия':''))+'"></label>'+act('Сохранить','storeTpl('+i+','+copy+')'))}
@@ -156,7 +156,7 @@ plan.onclick=e=>{let b=e.target.closest('button');if(!b)return;let i=[...plan.ch
 plan.oninput=e=>{const el=e.target;config.rows[[...plan.children].indexOf(el.parentElement)][el.dataset.k]=+el.value;changed()};
 $('#add').onclick=()=>{let r=config.rows.filter(r=>!r.rest).at(-1);config.rows.push(r?{...r,sb:r.bb,bb:2*r.bb}:{min:20,sb:100,bb:200,ante:0});rowsUI();changed();plan.scrollTop=plan.scrollHeight};
 $('#rest').onclick=()=>{config.rows.push({rest:true,min:10});rowsUI();changed();plan.scrollTop=plan.scrollHeight;toast('Добавьте уровень после перерыва или переместите перерыв выше')};
-$('#preset').onclick=()=>{modal('Шаблон структуры',['Стандартная · 20 минут','Турбо · 10 минут','Проверка перехода · по 1 минуте'].map((s,i)=>'<button class="outline" data-p="'+i+'">'+s+'</button>').join(''));$('#body').querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.p;config.rows=i===2?defaults(0).slice(2,5).map(r=>({...r,min:1})):defaults(i);dlg.close();rowsUI();changed()})};
+$('#preset').onclick=()=>{const saved=window.structureLibrary?.()||[];modal('Шаблон структуры',['Стандартная · 20 минут','Турбо · 10 минут','Проверка перехода · по 1 минуте',...saved.map(t=>esc(t.title))].map((s,i)=>'<button class="outline" data-p="'+i+'">'+s+'</button>').join(''));$('#body').querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.p;config.rows=i>=3?structuredClone(saved[i-3].rows):i===2?defaults(0).slice(2,5).map(r=>({...r,min:1})):defaults(i);dlg.close();rowsUI();changed()})};
 $('.config').oninput=()=>{config.theme=$('#theme').value;config.ante=$('#showAnte').checked;config.chips=+$('#chips').value;changed()};
 $('#cancelEd').onclick=sync;
 $('#commit').onclick=()=>{
@@ -171,7 +171,7 @@ for(const k of ['go','back','next','reset'])$('#'+k).onclick=()=>command(k);
 $('#launch').onclick=()=>{const win=window.open(location.href.split('#')[0]+'#tv-'+id,'tv_'+id);if(!win)toast('Разрешите всплывающие окна для табло');else win.focus()};
 function choose(e){
  id=e.id;localStorage.setItem('selectedClock',id);pick.value=id;
- let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:e.raw?.chips??1200000,rows:defaults(e.level)});
+ let s=read(id)||fresh({title:e.n,theme:e.m===2?'ghost':'classic',ante:false,chips:e.raw?.chips??1200000,rows:structuredClone(e.raw?.rules.structure?.rows||defaults(e.level))});
  if(!s.version||s.config.title!==e.n||(e.raw&&s.config.chips!==e.raw.chips)){if(e.raw)s.config.chips=e.raw.chips;s.config.title=e.n;write(s)}
  clock=s;lastVersion=s.version;$('#detail').textContent=short[e.m]+'　·　'+e.used+' / '+e.cap+' мест';sync()
 }
@@ -296,4 +296,5 @@ if(window.serverDesktop){
 {{card.js}}
 {{players.js}}
 {{notifications.js}}
+{{structures.js}}
 </script></html>

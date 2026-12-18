@@ -1,3 +1,4 @@
+import {listStructures,saveStructure} from './structures.ts';
 import {ranking} from './ranking.ts';
 import {notifier,noticeList} from './local-notifications.ts';
 import {arrange,readSeating,releasePosition,defaultLayout} from './local-seating.ts';
@@ -109,7 +110,9 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     }
     return {status:200,body:{started:true}};
    }
-   if(method==='POST'&&path==='/api/club/manage/seating'&&desktop){
+   if(desktop&&method==='POST'&&path==='/api/club/manage/structures'){
+    await saveStructure(q,b,userId,stamp);
+   }else if(method==='POST'&&path==='/api/club/manage/seating'&&desktop){
     const event=await eventById(b.eventId);
     const change=await arrange(q,event,b);
     const notify=notifier(q,store,event,stamp);
@@ -208,6 +211,12 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
       throw new ClubError(400,'Проверь название, взнос и статус турнира.');
      rules={...template,name:b.name.trim(),entryRub:b.entryRub,registration:b.registration};
     }
+    if(b.structureId!==undefined){
+     if(!desktop||source)throw new ClubError(400,'Выберите структуру при создании турнира.');
+     const structure=(await listStructures(q)).find(s=>s.id===b.structureId);
+     if(!structure||structure.revision!==b.structureRevision)throw new ClubError(409,'Структура изменилась. Выберите шаблон заново.');
+     rules={...rules,structure};
+    }else if(source?.rules.structure)rules={...rules,structure:source.rules.structure};
     if(b.coverId!==undefined){
      if(rules.kind!=='Турнир'||typeof b.coverId!=='string'||!['classic','turbo','ghost-seat','mystery-bounty'].includes(b.coverId))
       throw new ClubError(400,'Выбери обложку турнира из каталога.');
@@ -269,7 +278,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
    const auditLog=admin?await q('SELECT action,event_id,target_id,created_at FROM pilot_audit ORDER BY created_at DESC LIMIT 50'):[];
-   return {status:200,body:{sandbox:true,manage,...(desktop?{profiles}:{}),events,ranking:await ranking(q,userId,now),standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
+   return {status:200,body:{sandbox:true,manage,...(desktop?{profiles,structures:await listStructures(q)}:{}),events,ranking:await ranking(q,userId,now),standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
   });
  }catch(e){
   if(e instanceof ClubError)return {status:e.status,body:{error:'CLUB',message:e.message}};
