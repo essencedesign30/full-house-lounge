@@ -1,3 +1,4 @@
+import {legacyScoring,scoringRules,saveRules,score100,validateFormula,recalculate} from './scoring.ts';
 import {balancePlans,seatingHistory} from './balance.ts';
 import {sharedClock} from './shared-clock.ts';
 import {accessPanel} from './access.ts';
@@ -127,7 +128,26 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await start();
     return {status:200,body:{started:true}};
    }
-   if(desktop&&method==='POST'&&path==='/api/club/manage/structures'){
+   if(desktop&&method==='POST'&&path==='/api/club/manage/scoring'){
+    const event=await eventById(b.eventId);
+    checkRevision(event.revision);
+    if(event.rules.kind!=='Турнир'||event.rules.archived||event.publishedAt)throw new ClubError(409,'Формула опубликованных итогов зафиксирована.');
+    const rules=await scoringRules(q),club=rules.get('club')!,previous=rules.get(event.id);
+    if((previous?.revision??0)!==b.formulaRevision||(b.useForNew&&club.revision!==b.clubRevision))
+     throw new ClubError(409,'Формула уже изменилась. Откройте настройки заново.');
+    const formula=validateFormula(b.formula);
+    if(b.useForNew===true){
+     if(!['owner','administrator'].includes(String(row?.role))&&!(localManager&&userId===DEV_USER))throw new ClubError(403,'Изменить формулу клуба может владелец или администратор.');
+     await saveRules(q,'club',formula);
+    }
+    if(event.finishedAt){
+     if(b.recalculate!==true)throw new ClubError(409,'Подтвердите пересчёт черновика.');
+     await recalculate(q,event.id,formula,stamp,b.revisions);
+    }
+    await saveRules(q,event.id,formula);
+    await q('UPDATE pilot_events SET revision=revision+1 WHERE id=?',event.id);
+    await audit('scoring',event.id,event.id,previous??legacyScoring,{formula,useForNew:b.useForNew===true});
+   }else if(desktop&&method==='POST'&&path==='/api/club/manage/structures'){
     await saveStructure(q,b,userId,stamp);
    }else if(method==='POST'&&path==='/api/club/manage/seating'&&desktop){
     const event=await eventById(b.eventId);
@@ -180,9 +200,18 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     if(present<1||b.attended!==present||b.reserved!==await reserved(event.id))
      throw new ClubError(409,'Проверь список участников и отметь явку перед завершением.');
     await q('UPDATE pilot_events SET finished_at=?,revision=revision+1 WHERE id=?',stamp,event.id);
-    if(desktop&&event.rules.kind==='Турнир'){
-     for(const s of await seats(q,event.id)){
-      await q(writeResult,event.id,s.id,s.place,null,s.reentries,extras(s,event.rules.stack),null,stamp);
+    if(store.saveProfile&&event.rules.kind==='Турнир'){
+     const rules=await scoringRules(q);
+     const formula=(rules.get(event.id)??legacyScoring).formula;
+     if(!rules.has(event.id))await saveRules(q,event.id,formula);
+     const seatsNow=await seats(q,event.id);
+     if(b.revisions){
+      const current=await q('SELECT id,revision FROM pilot_registrations WHERE event_id=? AND attended=1',event.id);
+      if(current.some(r=>(b.revisions as Row)[String(r.id)]!==r.revision))throw new ClubError(409,'Данные игроков изменились. Обновите результаты.');
+     }
+     for(const s of seatsNow){
+      if(!desktop&&s.place===null)continue;
+      await q(writeResult,event.id,s.id,s.place,s.knockouts,s.reentries,extras(s,event.rules.stack),score100(formula,present,s.place,s.knockouts),stamp);
      }
     }
     await audit('finish',event.id,event.id,event,await eventById(event.id));
@@ -191,8 +220,9 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     if(!event.finishedAt||event.rules.kind!=='Турнир')throw new ClubError(409,'Сначала завершите турнир.');
     const [existing]=await q('SELECT published_at FROM pilot_events WHERE id=?',event.id);
     if(existing.published_at)throw new ClubError(409,'Итоги уже опубликованы.');
-    const entries=await q(`SELECT r.id,s.* FROM pilot_registrations r LEFT JOIN pilot_results s ON s.registration_id=r.id
+    const entries=await q(`SELECT r.id,r.revision,s.* FROM pilot_registrations r LEFT JOIN pilot_results s ON s.registration_id=r.id
      WHERE r.event_id=? AND r.attended=1 AND r.status='confirmed'`,event.id);
+    if(b.revisions&&entries.some(r=>(b.revisions as Row)[String(r.id)]!==r.revision))throw new ClubError(409,'Черновик изменился. Проверьте результаты перед публикацией.');
     if(!entries.length||entries.some(r=>r.place==null||r.points100==null))throw new ClubError(409,'Заполните место и очки для каждого участника с явкой.');
     await q('UPDATE pilot_events SET published_at=?,revision=revision+1 WHERE id=?',stamp,event.id);
     const notify=notifier(q,store,event,stamp);
@@ -206,6 +236,10 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     const current=readBooking(r);checkRevision(current.revision);
     const n=Number((await q('SELECT COUNT(*) AS n FROM pilot_registrations WHERE event_id=? AND attended=1',event.id))[0].n);
     const s=tournamentStats(b.stats,n);
+    if(b.automatic===true){
+     const rules=await scoringRules(q);
+     s.points100=score100((rules.get(event.id)??legacyScoring).formula,n,s.place,s.knockouts??0);
+    }
     if(s.place!==null&&(await q('SELECT registration_id FROM pilot_results WHERE event_id=? AND place=? AND registration_id<>?',event.id,s.place,current.id)).length)
      throw new ClubError(409,'Это место уже занято в данном турнире. Проверь результаты обоих игроков.');
     const old=(await q('SELECT * FROM pilot_results WHERE event_id=? AND registration_id=?',event.id,current.id))[0];
@@ -248,6 +282,10 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     else{
      if((await q('SELECT id FROM pilot_events WHERE id=?',b.id)).length)throw new ClubError(409,'Событие уже создано. Обнови расписание.');
      await q(insertEvent,b.id,JSON.stringify(rules),startsAt,capacity);
+     if(rules.kind==='Турнир'){
+      const scores=await scoringRules(q);
+      await saveRules(q,b.id,(copy&&source?scores.get(source.id):null)?.formula??scores.get('club')!.formula);
+     }
     }
     await audit(String(b.action),b.id,b.id,source,await eventById(b.id));
    }else if(method==='POST'&&(path==='/api/club/booking'||path==='/api/club/manage/booking')){
@@ -270,7 +308,10 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      checkRevision(current.revision);
      const next=changeBooking(event,current,b.action,now);
      if(store.saveProfile&&next.status==='cancelled')await releasePosition(q,event.id,current.id);
-     if(store.saveProfile&&b.action==='undo')await q('DELETE FROM local_seats WHERE registration_id=?',current.id);
+     if(store.saveProfile&&b.action==='undo'){
+      await q('DELETE FROM knockout_credits WHERE victim=? OR winner=?',current.id,current.id);
+      await q('DELETE FROM local_seats WHERE registration_id=?',current.id);
+     }
      await q('UPDATE pilot_registrations SET status=?,attended=?,revision=?,updated_at=? WHERE id=?',next.status,next.attended?1:0,next.revision,stamp,next.id);
      if(desktop&&b.action==='confirm')await notifier(q,store,event,stamp)('confirm',current.id);
      if(admin)await audit(String(b.action),event.id,next.id,current,next);
@@ -281,6 +322,8 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const totals=await q("SELECT event_id,COUNT(*) AS reserved,SUM(attended) AS present FROM pilot_registrations WHERE status<>'cancelled' GROUP BY event_id");
    const scope=admin?"(r.status<>'cancelled' OR r.player_id=?)":'r.player_id=?';
    const regs=await q('SELECT r.*,s.registration_id,s.place,s.knockouts,s.reentries,s.extra_chips,s.points100 FROM pilot_registrations r LEFT JOIN pilot_results s ON r.event_id=s.event_id AND r.id=s.registration_id WHERE '+scope+' ORDER BY r.updated_at',userId);
+   const scores=desktop&&!mobileEvent?await scoringRules(q):null;
+   const defaults=scores?.get('club');
    const profiles=desktop?await directory(q):[];
    const seatData=desktop?await seats(q):[];
    const seating=store.saveProfile?await readSeating(q):null;
@@ -293,7 +336,10 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     const layout=seating?.layouts.get(event.id)??defaultLayout(event.capacity);
     const plans=desktop&&!event.finishedAt&&event.rules.kind==='Турнир'
       ?balancePlans(event.id,layout,players.filter(p=>p.status==='confirmed'&&!p.seat?.out)):[];
+    const pinned=scores?.get(event.id);
     return {...event,...eventTime(event,now),
+     ...(defaults?{scoring:{formula:(pinned??legacyScoring).formula,revision:pinned?.revision??0,clubRevision:defaults.revision,club:defaults.formula,
+      canSetDefault:['owner','administrator'].includes(String(row?.role))||localManager&&userId===DEV_USER}}:{}),
      ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:event.rules.entryRub==null?sampleAnnouncement:{address:sampleAnnouncement.address,entryRub:event.rules.entryRub,bonuses:[]}}:{}),
      available:event.capacity-Number(tally?.reserved??0),attended:Number(tally?.present??0),mine:mine?person(mine):null,
      ...(desktop?{layout:{...layout,plans},chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),

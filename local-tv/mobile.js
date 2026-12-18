@@ -177,7 +177,7 @@ $('#guest').onclick=()=>sheet('Новый гость','<label>Имя<input name=
 function player(p){
  const {id,revision}=p,x=p.seat;
  const booking=action=>send('booking',{id,revision,action});
- const account=(out,values=x)=>send('seat',{id,revision,out,rebuy:+values.rebuy,reentries:+values.reentries,addon:+values.addon});
+ const account=(out,values=x,winner)=>send('seat',{id,revision,out,winner,rebuy:+values.rebuy,reentries:+values.reentries,addon:+values.addon});
  sheet(name(p),'<p>'+status(p)+' · '+position(p)+'</p>');
  if(p.status==='pending')action('Подтвердить заявку',()=>booking('confirm'),'primary');
  else{
@@ -185,10 +185,18 @@ function player(p){
   if(!eventData.canCheckIn)editor.insertAdjacentHTML('beforeend','<p>Явку можно отметить за час до старта.</p>');
   if(!x?.out)action(p.position?'Пересадить':'Выбрать место',()=>move(p));
   if(x){
+   editor.insertAdjacentHTML('afterbegin','<p>Нокауты · '+x.knockouts+'</p>');
    action('Реэнтри, ребаи и аддон',()=>sheet(name(p),
     number('reentries','Реэнтри',x.reentries,0,9999)+number('rebuy','Ребаи',x.rebuy,0,9999)+number('addon','Фишки за аддон',x.addon,0,100000000)+save('Сохранить'),v=>account(x.out,v)));
    action(x.out?'Вернуть в игру':'Отметить выбывание',()=>{
-    if(x.out||confirm('Отметить выбывание и освободить место?'))account(!x.out)
+    if(x.out){
+     if(confirm('Вернуть игрока и отменить последний нокаут? Для повторного входа увеличьте число реэнтри.'))account(false);
+     return
+    }
+    const rivals=eligible().filter(q=>q.id!==id&&q.attended);
+    if(!rivals.length){$('#error').textContent='Последний игрок остаётся победителем.';return}
+    sheet('Выбывание · '+p.label,'<label>Кто выбил игрока?<select name="winner"><option value="">Не начислять нокаут</option>'+
+     rivals.map(q=>'<option value="'+q.id+'">'+esc(name(q))+'</option>').join('')+'</select></label><p>Место за столом освободится.</p>'+save('Подтвердить выбывание'),v=>account(true,x,v.winner))
    });
    action('Снять явку',()=>{if(confirm('Снять явку и удалить учёт фишек и выбывания?'))booking('undo')},'danger')
   }

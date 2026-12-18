@@ -105,3 +105,27 @@ dialog:has(#accessPanel){width:min(720px,94vw)}
 #accessPanel button:disabled{opacity:.42}
 #accessPanel [role=status]{color:#ffb09c}
 body.inCard #desk[data-tab="3"] #remoteBar{display:none}
+.scoreBar{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid #dcb77155;background:#0b241c;border-radius:14px;padding:14px 18px;margin:12px 0}
+.scoreBar strong,#scoreForm h3,#scoreSample b{color:var(--g)}
+.scoreBar p{margin:5px 0;font-size:15px}.scoreBar small{color:#d9b880}
+dialog:has(#scoreForm){width:min(900px,95vw);max-height:92dvh;overflow:auto}
+.scoreGrid{display:grid;grid-template-columns: minmax(260px,1fr) minmax(330px,1.3fr);gap:24px}
+#scoreForm fieldset{margin:0;padding:0;min-width:0;border:0}
+#scoreForm fieldset label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
+#scoreForm fieldset input{width:105px;text-align:right}
+#scoreForm h3{margin:14px 0 8px}#bonuses{max-height:max(210px,24vh);overflow:auto}
+#scoreSample{max-height:42vh;overflow:auto}#scoreSample table{width:100%;margin:12px 0}
+#scoreSample :is(td,th){padding:9px 6px;white-space:normal;overflow-wrap:anywhere}
+dialog label.scoreCheck{display:flex;align-items:center;gap:10px;margin:16px 0}
+dialog label.scoreCheck input{width:20px;height:20px;accent-color:#ae1717}
+#scoreForm .row{margin:10px 0;gap:8px;flex-wrap:wrap}
+#scoreForm .row button{font-size:14px}
+#seat input[readonly]{color:var(--g);border-color:#ab9157}
+@media(max-width:720px){.scoreGrid{grid-template-columns:minmax(0,1fr)}}
+
+dialog:has(#clubScores){width:min(720px,94vw);max-height:90dvh;overflow:auto}
+#clubScores p{margin:12px 0}
+#rankList{overflow:auto;max-height:55vh}
+#rankList table{width:100%}
+#rankList :is(th,td){padding:12px 8px;text-align:left;border-bottom:1px solid #dcb77133}
+#rankList b{color:var(--g)}

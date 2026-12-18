@@ -58,6 +58,10 @@ export function createSqliteStore(path:string):Store{
    db.exec(readFileSync(new URL('./migrations/013-shared-clock.sql',import.meta.url),'utf8'));
    db.prepare('INSERT INTO schema_migrations VALUES (13)').run();
   }
+  if(!db.prepare('SELECT 1 FROM schema_migrations WHERE version=14').get()){
+   db.exec(readFileSync(new URL('./migrations/014-scoring.sql',import.meta.url),'utf8'));
+   db.prepare('INSERT INTO schema_migrations VALUES (14)').run();
+  }
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');db.close();throw e;}
  const user=db.prepare('INSERT INTO users(id,role) VALUES (?,?) ON CONFLICT DO NOTHING');

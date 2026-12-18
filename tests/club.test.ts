@@ -610,3 +610,75 @@ for(const pg of pgURL?[false,true]:[false])test('Confirmed balance is atomic acr
  assert.equal(result.status,200);
  assert.equal((await current()).layout.count,1);
 });
+
+test('Scoring uses hundredths and validates the coefficients',async()=>{
+ const {validateFormula,score100}=await import('../src/server/scoring.ts');
+ const f=validateFormula({base:0.1,beaten:0.2,knockout:0.03,bonuses:[0.07]});
+ assert.equal(score100(f,3,1,2),63);
+ assert.equal(score100(f,3,3,0),10);
+ assert.equal(score100(f,3,null,1),null);
+ for(const v of [-1,1.005,'2',null,Infinity,NaN])assert.throws(()=>validateFormula({...f,base:v}));
+ assert.throws(()=>validateFormula({...f,bonuses:Array(201).fill(1)}));
+ assert.throws(()=>score100({...f,knockout:100000},3,1,9999));
+});
+
+for(const pg of pgURL?[false,true]:[false])test('Automatic scores, knockout reversal, publication and club defaults '+(pg?'PostgreSQL':'SQLite'),async t=>{
+ const {db,staff,user}=await setup(t,pg);
+ await staff('tg:100','owner');await staff('tg:101','manager');
+ const call=async(path='',body?:object,expected=200,actor='tg:100')=>{
+  const r=await clubApi(db,actor,false,body?'POST':'GET','/api/club/manage'+path,body,Date.now,true);
+  assert.equal(r.status,expected,JSON.stringify(r.body).slice(0,200));
+  return r.body as any;
+ };
+ const live=(await call()).events.find((e:any)=>e.started&&!e.finishedAt&&e.attended===3);
+ const eventId=live.id;
+ const current=async()=> (await call()).events.find((e:any)=>e.id===eventId);
+ const [a,b,c]=live.players;
+ const player=user(c.playerId);
+ const total=async()=> (await player()).standing.points;
+ const before=await total();
+ const formula={base:2.5,beaten:1.25,knockout:0.5,bonuses:[10,5]};
+ const config={eventId,formula,revision:live.revision,formulaRevision:0,clubRevision:0,useForNew:true};
+ await call('/scoring',config,403,'tg:101');
+ await call('/scoring',config);
+ await call('/scoring',config,409);
+ const next=draft();
+ await call('/event',next);
+ assert.deepEqual((await call()).events.find((e:any)=>e.id===next.id).scoring.formula,formula);
+ const get=(e:any,id:string)=>e.players.find((p:any)=>p.id===id);
+ const seat=async(id:string,out:boolean,winner?:string,reentries=0,status=200)=>{
+  await call('/seat',{eventId,id,revision:get(await current(),id).revision,out,winner,reentries,rebuy:0,addon:0},status);
+ };
+ await seat(a.id,true,a.id,0,409);
+ await seat(a.id,true,c.id);
+ assert.equal(get(await current(),c.id).seat.knockouts,1);
+ await seat(a.id,false);
+ assert.equal(get(await current(),c.id).seat.knockouts,0);
+ await seat(a.id,true,c.id);
+ await seat(a.id,true,undefined,1);
+ assert.equal(get(await current(),c.id).seat.knockouts,1);
+ await seat(a.id,true,c.id,1);
+ await seat(b.id,true,c.id);
+ const revisions=(e:any)=>Object.fromEntries(e.players.map((p:any)=>[p.id,p.revision]));
+ const final=await current();
+ await call('/finish',{eventId,revision:final.revision,attended:3,reserved:3,revisions:revisions(final)});
+ const draftScores=await current();
+ assert.equal(get(draftScores,c.id).stats.points,16.5);
+ assert.equal(get(draftScores,b.id).stats.points,8.75);
+ assert.equal(get(draftScores,a.id).stats.points,2.5);
+ assert.equal(await total(),before);
+ const update={...config,useForNew:false,revision:draftScores.revision,formulaRevision:1,recalculate:true,formula:{...formula,base:3}};
+ await call('/scoring',{...update,revisions:{}},409);
+ await call('/scoring',{...update,revisions:revisions(draftScores)});
+ const changed=await current();
+ assert.equal(get(changed,c.id).stats.points,17);
+ assert.deepEqual((await call()).events.find((e:any)=>e.id===next.id).scoring.formula,formula);
+ const publish={eventId,revision:changed.revision,revisions:revisions(changed)};
+ await call('/publish',{...publish,revisions:revisions(draftScores)},409);
+ await call('/publish',publish);
+ assert.equal(await total(),before+17);
+ await call('/publish',publish,409);
+ const locked=await current();
+ await call('/scoring',{...update,revision:locked.revision,formulaRevision:locked.scoring.revision,revisions:revisions(locked)},409);
+ assert.equal(await total(),before+17);
+});
