@@ -433,7 +433,7 @@ for(const pg of pgURL?[false,true]:[false])test('Desktop login, role revocation 
  const auth={...createAuth({mode:'telegram',botToken:'test',sessionSecret:'x'.repeat(32)}),identify:(v?:string)=>v==='Bearer test'?'tg:100':null};
  const origin='https://club.example',headers={host:'club.example',origin};
  const app=createApiServer({...db,close:async()=>{}},auth,origin);
- desktopRoutes(app,db,auth,origin,'ADMIN','TV');
+ desktopRoutes(app,db,auth,origin,'ADMIN','TV','MOBILE');
  t.after(()=>app.close());
  const issue=()=>app.inject({method:'POST',url:'/api/desktop/code',headers:{...headers,authorization:'Bearer test'},payload:{}});
  assert.equal((await issue()).statusCode,403);
@@ -451,6 +451,20 @@ for(const pg of pgURL?[false,true]:[false])test('Desktop login, role revocation 
  assert.equal(created.statusCode,200,created.body.slice(0,200));
  assert.ok((await user('tg:101')()).events.some((e:any)=>e.id===event.id));
  assert.equal((await request('/admin/club/guest',{eventId:event.id,revision:1,name:'Гость'})).statusCode,200);
+ assert.equal((await request('/admin/mobile')).body,'MOBILE');
+ const phone=(section:string,fields={})=>request('/admin/mobile',{eventId:event.id,section,...fields});
+ assert.equal((await app.inject({method:'POST',url:'/admin/mobile',headers,payload:{}})).statusCode,401);
+ const roster=(await phone('roster')).json();
+ assert.equal(roster.event.players.length,1);
+ assert.equal(roster.event.players[0].label,'Гость');
+ assert.equal(roster.event.players[0].playerId,undefined);
+ assert.deepEqual(Object.keys(roster),['event']);
+ assert.equal((await phone('access')).statusCode,403);
+ assert.equal((await phone('clock',{action:'save'})).statusCode,403);
+ const guest=roster.event.players[0];
+ const attend={action:'attend',id:guest.id,revision:guest.revision};
+ assert.equal((await phone('booking',attend)).json().event.attended,1);
+ assert.equal((await phone('booking',attend)).statusCode,409);
  assert.equal((await request('/admin/club/start',{eventId:event.id})).statusCode,200);
  assert.deepEqual((await request('/admin/club/notifications')).json().messages.map((x:any)=>x.kind),['start','confirm']);
  if(pg){
@@ -463,7 +477,12 @@ for(const pg of pgURL?[false,true]:[false])test('Desktop login, role revocation 
   assert.deepEqual(view.json().clock,clock);
   assert.equal((await app.inject({url:'/admin/cast',headers:{...headers,'x-viewer':key}})).statusCode,401);
  }
+ const move={action:'move',revision:roster.event.layout.revision,id:guest.id,table:1,seat:2};
+ assert.deepEqual((await phone('seating',move)).json().event.players[0].position,{table:1,seat:2});
+ assert.equal((await phone('seating',move)).statusCode,409);
+ assert.equal((await phone('clock',{action:'read'})).json().clock.phase,'ready');
  await staff('tg:100','player');
+ assert.equal((await phone('roster')).statusCode,403);
  assert.equal((await request('/admin/club/')).statusCode,403);
  assert.notEqual((await request('/admin')).body,'ADMIN');
 });

@@ -34,17 +34,27 @@ if(shared){
  if(!tv){
   $('#remoteBar').hidden=false;
   $('#shareClock').hidden=!!window.serverDesktop;
-  $('#shareClock').onclick=async()=>{
+  $('#shareClock').onclick=()=>connect(false);
+  $('#shareMobile').onclick=()=>connect(true);
+  async function connect(mobile){
    const eventId=id;
    async function share(revoke=false){
-    const res=await fetch('/share',{method:'POST',headers:{'X-Control':'{{CONTROL_KEY}}'},body:JSON.stringify({eventId,revoke})});
+    if(window.serverDesktop)return {link:location.origin+'/admin/mobile#'+eventId};
+    const res=await fetch('/share',{method:'POST',headers:{'X-Control':'{{CONTROL_KEY}}'},body:JSON.stringify({eventId,revoke,mobile})});
     if(!res.ok)throw Error();
     return res.json()
    }
    try{
     const {link}=await share();
     if(eventId!==id||!active)return;
-    modal('Пульт · '+clock.config.title,'<p>Откройте ссылку на другом компьютере в той же сети. Любой, у кого она есть, сможет управлять этим таймером до отключения доступа или перезапуска сервера.</p><input readonly id="remoteURL" style="width:100%;margin:16px 0"><div class="row"><button id="copyRemote">Копировать ссылку</button><button id="revokeRemote">Отключить пульты</button></div>');
+    const qr=qrcode(0,'M');qr.addData(link);qr.make();
+    const hint=window.serverDesktop?'На телефоне потребуется вход в админку.':
+      'Подключитесь к той же Wi-Fi сети. Ссылка даёт доступ '+(mobile?'к таймеру, участникам и рассадке':'только к таймеру')+' этого турнира до отключения или перезапуска. Передавайте её только сотрудникам.';
+    modal((mobile?'Мобильный пульт':'Таймер')+' · '+clock.config.title,
+      '<p>'+hint+'</p><img alt="QR-код пульта" style="display:block;width:min(240px,100%);margin:12px auto" src="'+qr.createDataURL(6)+'">'+
+      '<input readonly id="remoteURL" style="width:100%;margin-bottom:16px"><div class="row"><button id="copyRemote">Копировать ссылку</button><a id="openRemote" target="_blank" rel="noreferrer" style="color:var(--g)">Открыть</a><button id="revokeRemote">Отключить доступ</button></div>');
+    $('#openRemote').href=link;
+    $('#revokeRemote').hidden=!!window.serverDesktop;
     $('#remoteURL').value=link;
     $('#copyRemote').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Ссылка скопирована')}catch{$('#remoteURL').select()}};
     $('#revokeRemote').onclick=async()=>{try{await share(true);dlg.close();toast('Доступ отключён')}catch{toast('Не удалось отключить доступ')}}

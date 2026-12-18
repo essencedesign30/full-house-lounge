@@ -75,7 +75,7 @@ async function playerStanding(q:Query,userId:string){
   points:row.score==null?null:Number(row.score)/100};
 }
 
-export async function clubApi(store:Store,userId:string,localManager:boolean,method:string,path:string,body:unknown,clock=Date.now,serverDesktop=false){
+export async function clubApi(store:Store,userId:string,localManager:boolean,method:string,path:string,body:unknown,clock=Date.now,serverDesktop=false,mobileEvent?:string){
  try{
   return await store.club(async q=>{
    const row=(await q('SELECT role FROM users WHERE id=?',userId))[0];
@@ -96,6 +96,11 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      randomUUID(),userId,action,eventId,target,before?JSON.stringify(before):null,JSON.stringify(after),stamp);
    };
    const desktop=admin&&manage&&!!store.saveProfile&&(serverDesktop||localManager&&userId===DEV_USER);
+   if(mobileEvent!==undefined){
+    if(!desktop)throw new ClubError(403,'Нужен доступ к пульту.');
+    const event=await eventById(mobileEvent);
+    if(event.finishedAt||event.rules.archived||event.rules.kind!=='Турнир')throw new ClubError(409,'Турнир недоступен.');
+   }
    if(path==='/api/club/manage/access'){
     const demo=localManager&&userId===DEV_USER&&!serverDesktop;
     if(!desktop||(!demo&&row?.role!=='owner'))throw new ClubError(403,'Доступно только владельцу.');
@@ -288,6 +293,12 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
      ...(desktop?{layout:seating?.layouts.get(event.id)??defaultLayout(event.capacity),chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
+   if(mobileEvent!==undefined){
+    const event=events.find(e=>e.id===mobileEvent)!;
+    const {open,canCheckIn,available,revision,attended,layout,capacity}=event;
+    const players=event.players!.map(({id,label,status,revision,position,seat,attended})=>({id,label,status,revision,position,seat,attended}));
+    return {status:200,body:{event:{open,canCheckIn,available,revision,attended,layout,capacity,players}}};
+   }
    const auditLog=admin?await q('SELECT action,event_id,target_id,created_at FROM pilot_audit ORDER BY created_at DESC LIMIT 50'):[];
    return {status:200,body:{sandbox:true,manage,...(desktop?{profiles,structures:await listStructures(q)}:{}),events,ranking:await ranking(q,userId,now),standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
   });

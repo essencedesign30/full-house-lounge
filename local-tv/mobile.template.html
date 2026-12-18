@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04150f"><meta name="referrer" content="no-referrer">
+<title>Мобильный пульт · Full House Lounge</title>
+<style>{{mobile.css}}</style></head>
+<body>
+<header><img width="50" height="50" alt="Фул Хаус Лаундж" src="data:image/jpeg;base64,{{logo.jpg}}">
+<div><div id="status" role="status">Подключение…</div><h1>Пульт турнира</h1></div>
+<button id="mini" aria-label="Вернуться к таймеру" hidden></button></header>
+<main>
+<section id="timer">
+<div class="dial">
+<svg viewBox="0 0 300 300" aria-hidden="true">
+<circle cx="150" cy="150" r="143" stroke="#685236" stroke-width="2"/>
+<circle cx="150" cy="150" r="133" stroke="#d7bb78" stroke-width="6" stroke-dasharray="1 9" pathLength="600"/>
+<circle id="arc" cx="150" cy="150" r="143" stroke="#ffdb8c" stroke-width="4" stroke-linecap="round" pathLength="100" transform="rotate(-90 150 150)"/>
+</svg>
+<div id="stage">—</div><strong id="time">—:—</strong><div id="phase">Загрузка</div></div>
+<div class="figures"><div><small id="blindLabel">Блайнды</small><b id="blinds">—</b></div><div><small id="extraLabel">До перерыва</small><b id="extra">—</b></div></div>
+<div class="controls"><button id="back" aria-label="Предыдущий этап"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg>Назад</button>
+<button id="go" class="primary">Старт</button>
+<button id="next" aria-label="Следующий этап"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg>Далее</button></div>
+<button id="reset" class="plain">Сбросить таймер</button>
+</section>
+<section id="players" hidden>
+<div class="row"><h2>Участники</h2><button id="guest">+ Гость</button></div>
+<p id="summary"></p>
+<input type="search" id="search" placeholder="Поиск по имени" aria-label="Поиск по имени">
+<div id="filters" class="row"><button data-filter="all" aria-pressed="true">Все</button><button data-filter="pending">Заявки</button><button data-filter="here">На месте</button></div>
+<div id="list"></div></section>
+<section id="tables" hidden>
+<div class="row"><h2>Рассадка</h2><button id="layout">Настроить</button></div>
+<p id="totals"></p>
+<div class="row"><button id="auto" class="primary">Авторассадка</button><button id="fill">Досадить</button></div>
+<div id="waiting"></div><select id="table" aria-label="Выберите стол"></select><div id="places"></div>
+</section>
+</main>
+<nav aria-label="Мобильный пульт">
+<button data-page="timer" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></svg>Таймер</button>
+<button data-page="players"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6"/></svg>Участники</button>
+<button data-page="tables"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 3h3m4 0h3M7 21h3m4 0h3"/></svg>Рассадка</button>
+</nav>
+<dialog aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Закрыть">×</button></div>
+<form id="editor"></form><p id="error" role="alert"></p></dialog>
+<div id="notice" role="status" hidden></div>
+<script>
+{{clock-client.js}}
+{{mobile.js}}
+</script></body></html>

@@ -1,3 +1,4 @@
+import {mobileApi} from './mobile.ts';
 import {randomBytes} from 'node:crypto';
 import type {FastifyInstance,FastifyRequest} from 'fastify';
 import type {Auth} from './auth.ts';
@@ -15,7 +16,7 @@ async function staff(q:Query,id:string){
  const [u]=await q('SELECT role FROM users WHERE id=?',id);
  return ['owner','administrator','manager'].includes(String(u?.role));
 }
-export function desktopRoutes(app:FastifyInstance,store:Store,auth:Auth,origin:string,admin:string,tv:string){
+export function desktopRoutes(app:FastifyInstance,store:Store,auth:Auth,origin:string,admin:string,tv:string,mobile?:string){
  if(auth.mode!=='telegram')throw Error('Telegram required');
  type Grant={id:string;until:number};
  const codes=new Map<string,Grant>(),sessions=new Map<string,Grant>();
@@ -52,6 +53,18 @@ export function desktopRoutes(app:FastifyInstance,store:Store,auth:Auth,origin:s
   const id=session(r);
   return p.type('text/html; charset=utf-8').send(id&&await permitted(id)?admin:login);
  });
+ if(mobile){
+  app.get('/admin/mobile',async(r,p)=>{
+   const id=session(r);
+   return p.type('text/html; charset=utf-8').send(id&&await permitted(id)?mobile:login);
+  });
+  app.post('/admin/mobile',async(r,p)=>{
+   const id=session(r);if(!id)return p.code(401).send({});
+   const body=r.body as Record<string,unknown>;
+   const result=await mobileApi(store,id,false,String(body?.eventId||''),body);
+   return p.code(result.status).send(result.body);
+  });
+ }
  app.route({method:['GET','POST'],url:'/admin/club/*',handler:async(r,p)=>{
   const id=session(r);if(!id)return p.code(401).send({});
   const suffix=r.url.split('?')[0].slice('/admin/club/'.length);

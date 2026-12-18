@@ -7,8 +7,11 @@ fs.mkdirSync(output, {recursive:true, mode:0o700});
 if (!server&&!fs.existsSync('runtime/access')) {
   fs.writeFileSync('runtime/access', randomBytes(32).toString('hex'), {mode:0o600, flag:'wx'});
 }
-for (const name of ['admin','tv']) {
+for (const name of ['admin','tv','mobile']) {
   const page = fs.readFileSync(name+'.template.html','utf8')
+    .replace('{{mobile.css}}', () => fs.readFileSync('mobile.css','utf8'))
+    .replace('{{mobile.js}}', () => fs.readFileSync('mobile.js','utf8'))
+    .replace('{{qr.js}}', () => fs.readFileSync(require.resolve('qrcode-generator'),'utf8'))
     .replace('{{clock-sync.js}}', () => fs.readFileSync('clock-sync.js','utf8'))
     .replace('{{clock-client.js}}', () => fs.readFileSync('clock-client.js','utf8'))
     .replace('{{structures.js}}', () => fs.readFileSync('structures.js','utf8'))

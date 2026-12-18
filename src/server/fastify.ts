@@ -19,7 +19,7 @@ try{
  if(production)serveBundle(app);
  if(production&&auth.mode==='telegram'&&process.env.FHL_DESKTOP==='yes'){
   const page=(name:string)=>readFileSync(new URL('../../dist/desktop/'+name+'.html',import.meta.url),'utf8');
-  desktopRoutes(app,store,auth,publicOrigin!,page('admin'),page('tv'));
+  desktopRoutes(app,store,auth,publicOrigin!,page('admin'),page('tv'),page('mobile'));
   if(process.env.FHL_TELEGRAM_DELIVERY==='yes')telegramDelivery(app,store,process.env.TELEGRAM_BOT_TOKEN!);
  }
  const register=production && auth.mode==='telegram' && publicOrigin==='https://fullhouse.89.125.129.54.sslip.io'

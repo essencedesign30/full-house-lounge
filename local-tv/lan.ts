@@ -1,3 +1,4 @@
+import {mobileApi} from '../src/server/mobile.ts';
 import {createServer,type IncomingMessage,type ServerResponse} from 'node:http';
 import {networkInterfaces} from 'node:os';
 import {readFileSync} from 'node:fs';
@@ -17,6 +18,8 @@ function send(res:ServerResponse,status:number,data:unknown){
 export function localControllers(store:Store,port:number,control:string){
  const ip=Object.entries(networkInterfaces()).filter(([name])=>/^en\d+$/.test(name))
   .flatMap(([,items])=>items||[]).find(i=>i.family==='IPv4'&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address))?.address;
+ const phones=new Map<string,string>();
+ const mobilePage=readFileSync('local-tv/runtime/mobile.html','utf8');
  const links=new Map<string,string>();
  const host=ip+':'+port,origin='http://'+host;
  const page=readFileSync('local-tv/remote.html','utf8').replace('{{clock-client.js}}',()=>readFileSync('local-tv/clock-client.js','utf8'));
@@ -28,6 +31,18 @@ export function localControllers(store:Store,port:number,control:string){
   if(req.headers.host!==host)return send(res,403,{});
   if(req.url==='/remote'&&req.method==='GET'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(page);return;
+  }
+  if(req.url==='/mobile'&&req.method==='GET'){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(mobilePage);return;
+  }
+  if(req.url==='/mobile'&&req.method==='POST'&&req.headers.origin===origin){
+   try{
+    const body=await input(req);
+    const id=[...phones].find(([,token])=>token===req.headers['x-remote'])?.[0];
+    if(!id)return send(res,403,{message:'Доступ отключён. Запросите новую ссылку.'});
+    const result=await mobileApi(store,DEV_USER,true,id,body);
+    return send(res,result.status,result.body);
+   }catch{return send(res,400,{message:'Не удалось обработать запрос'})}
   }
   if(req.url!=='/clock'||req.method!=='POST'||req.headers.origin!==origin)return send(res,403,{});
   try{
@@ -41,13 +56,14 @@ export function localControllers(store:Store,port:number,control:string){
  return async(req:IncomingMessage,res:ServerResponse)=>{
   if(req.method!=='POST'||req.headers['x-control']!==control)return send(res,403,{});
   try{
-   const {eventId,revoke}=await input(req);
-   if(revoke){links.delete(eventId);return send(res,200,{})}
+   const {eventId,revoke,mobile}=await input(req);
+   const grants=mobile?phones:links;
+   if(revoke){grants.delete(eventId);return send(res,200,{})}
    if(!ready)return send(res,503,{});
    const valid=await store.club(q=>q('SELECT event_id FROM shared_clocks WHERE event_id=?',eventId));
    if(!valid.length)return send(res,404,{});
-   if(!links.has(eventId))links.set(eventId,randomBytes(32).toString('hex'));
-   send(res,200,{link:origin+'/remote#'+links.get(eventId)});
+   if(!grants.has(eventId))grants.set(eventId,randomBytes(32).toString('hex'));
+   send(res,200,{link:origin+(mobile?'/mobile#':'/remote#')+grants.get(eventId)});
   }catch{send(res,400,{})}
  }
 }
