@@ -5,6 +5,8 @@ section{padding:0 20px 28px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,'Times
 
 .stat{padding:0 12px;gap:12px}.stat b{white-space:nowrap;font-size:30px;letter-spacing:-.7px}.lower .title{gap:6px;white-space:nowrap}.lower h3{font-size:16px;letter-spacing:-.4px}.lower .title button{font-size:12px}.lower .title button svg{width:14px}.lower .item{gap:6px}.lower .box:last-child .title button svg{width:18px}.switch{justify-content:flex-start!important}h1{font-size:44px}#app{min-width:1450px}body{font-family:Arial,sans-serif}.stat:first-child{cursor:pointer}.stat:first-child:hover{border-color:#ad8c52}
 @media(max-width:1460px){#app{zoom:.9}}@media(max-width:1320px){#app{zoom:.82}}@media(max-width:1190px){#app{zoom:.74}}@media(max-width:1080px){#app{zoom:.68}}
+
+{{balance.css}}
 </style>
 <div id="app"><aside><div class="brand"><img alt="Фул Хаус Лаундж" src="data:image/jpeg;base64,{{logo.jpg}}"></div><nav></nav><div class="art">A<b>♠</b></div></aside>
 <main><header><b>ФУЛ ХАУС ЛАУНДЖ</b> /　Панель управления<button class="push" onclick="info(7)">@MapPin Астрахань · UTC+4 @ChevronDown</button><button class="bell" onclick="info(9)" aria-label="Уведомления">@Bell</button><button class="profile" onclick="info(8)">@UserRound <span>Максим<br><small>Владелец</small></span>@ChevronRight</button></header><div class="banner"></div>
@@ -303,6 +305,7 @@ if(window.serverDesktop){
  $('header').append(logout)
 }
 {{schedule.js}}
+{{balance.js}}
 {{card.js}}
 {{players.js}}
 {{notifications.js}}

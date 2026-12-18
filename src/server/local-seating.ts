@@ -1,3 +1,4 @@
+import {balancePlans} from './balance.ts';
 import {randomInt} from 'node:crypto';
 import {ClubError,type Event} from '../core/club.ts';
 import type {Query} from './club.ts';
@@ -39,7 +40,13 @@ export async function arrange(q:Query,event:Event,b:Record<string,unknown>){
   return value;
  }
  const {action,id}=b;
- if(action==='layout'){
+ if(action==='balance'){
+  const plans=balancePlans(event.id,layout,ids.map(id=>({id,position:positions.get(id)})));
+  const plan=plans.find(p=>p.token===b.token);
+  if(!plan||b.confirmed!==true)throw new ClubError(409,'План устарел или не подтверждён. Откройте расчёт заново.');
+  layout.count=plan.keep;
+  for(const move of plan.moves)positions.set(move.id,move.to);
+ }else if(action==='layout'){
   layout.count=number(b.count,1,100);layout.size=number(b.size,2,10);
   if([...positions.values()].some(p=>p.table>layout.count||p.seat>layout.size))
    throw new ClubError(409,'Сначала освободите места, которые хотите убрать.');

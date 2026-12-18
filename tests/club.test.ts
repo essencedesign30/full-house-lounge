@@ -542,3 +542,71 @@ for(const pg of pgURL?[false,true]:[false])test('Owner changes access and invali
  assert.equal((await login(code)).statusCode,403);
  assert.equal((await access(manager)).statusCode,401);
 });
+
+test('Balance plans minimize moves, preserve seats and skip unseated fields',async()=>{
+ const {balancePlans}=await import('../src/server/balance.ts');
+ const plan=(counts:number[],size=9)=>{
+  const players=counts.flatMap((n,i)=>Array.from({length:n},(_,j)=>({id:i+'-'+j,position:{table:i+1,seat:j+1}})));
+  const layout={count:counts.length,size,revision:7};
+  const plans=balancePlans('test',layout,players);
+  assert.deepEqual(plans,balancePlans('test',layout,[...players].reverse()));
+  assert.deepEqual(balancePlans('test',layout,[...players,{id:'waiting'}]),[]);
+  for(const p of plans){
+   const positions=players.map(x=>p.moves.find(m=>m.id===x.id)?.to??x.position);
+   assert.equal(new Set(positions.map(v=>v.table+'-'+v.seat)).size,players.length);
+   assert.ok(positions.every(v=>v.seat<=size&&v.table<=p.keep));
+   const totals=counts.map((_,i)=>positions.filter(v=>v.table===i+1).length);
+   assert.deepEqual(totals,p.after);
+   const active=totals.slice(0,p.keep);
+   assert.ok(Math.max(...active)-Math.min(...active)<=1);
+   assert.equal(p.moves.length,counts.reduce((sum,n,i)=>sum+Math.max(0,n-totals[i]),0));
+  }
+  return plans;
+ };
+ const [regular]=plan([9,5,7]);
+ assert.deepEqual(regular.after,[7,7,7]);assert.equal(regular.moves.length,2);
+ assert.equal(plan([7,6,6]).length,0);
+ assert.equal(plan([8,3,2])[1].keep,2);
+ assert.equal(plan([5,4])[0].keep,1);
+ assert.equal(plan([4,0])[1].moves.length,0);
+ assert.deepEqual(plan([4,3,1],4)[0].after,[3,3,2]);
+});
+
+for(const pg of pgURL?[false,true]:[false])test('Confirmed balance is atomic across controllers '+(pg?'PostgreSQL':'SQLite'),async t=>{
+ const {db,staff,user}=await setup(t,pg);
+ const {mobileApi}=await import('../src/server/mobile.ts');
+ await staff();
+ const call=async(path='',body?:object)=>clubApi(db,'tg:100',false,body?'POST':'GET','/api/club/manage'+path,body,Date.now,true);
+ const current=async()=>((await call()).body as any).events.find((e:any)=>e.started&&!e.finishedAt&&e.attended===3);
+ const e=await current(),eventId=e.id;
+ const move=async(action:string,params={})=>call('/seating',{action,eventId,revision:(await current()).layout.revision,...params});
+ await move('layout',{count:2,size:3});
+ for(const [i,p] of e.players.entries())await move('move',{id:p.id,table:1,seat:i+1});
+ const preview=(await current()).layout;
+ const plan=preview.plans[0];
+ assert.equal(plan.moves.length,1);
+ const notices=async()=>db.club(q=>q("SELECT registration_id FROM local_notifications WHERE event_id=? AND kind='seat' ORDER BY id",eventId));
+ assert.equal((await move('balance',{token:plan.token})).status,409);
+ assert.equal((await move('balance',{token:'invalid',confirmed:true})).status,409);
+ assert.deepEqual((await current()).layout,preview);
+ assert.equal((await notices()).length,3);
+ const fields={eventId,action:'balance',revision:preview.revision,token:plan.token,confirmed:true};
+ const both=await Promise.all([call('/seating',fields),mobileApi(db,'tg:100',false,eventId,{...fields,section:'seating'})]);
+ assert.deepEqual(both.map(r=>r.status).sort(),[200,409]);
+ const saved=await current();
+ assert.equal(saved.layout.revision,preview.revision+1);
+ const moved=plan.moves[0];
+ assert.equal((await notices()).length,4);
+ assert.equal((await notices()).at(-1)?.registration_id,moved.id);
+ const player=e.players.find((p:any)=>p.id===moved.id);
+ const mini=(await user(player.playerId)()).events.find((x:any)=>x.id===eventId);
+ assert.deepEqual(mini.mine.position,moved.to);
+ assert.equal(mini.layout,undefined);
+ const history=(await call('/seating',{eventId,action:'history'})).body as any;
+ assert.deepEqual(history.history[0].moves,plan.moves);
+ const final=saved.layout.plans[0];
+ assert.equal(final.keep,1);
+ const result=await mobileApi(db,'tg:100',false,eventId,{section:'seating',action:'balance',revision:saved.layout.revision,token:final.token,confirmed:true});
+ assert.equal(result.status,200);
+ assert.equal((await current()).layout.count,1);
+});

@@ -55,6 +55,7 @@ if(connected){
   head.innerHTML=button(icons.ChevronRight+'Все турниры','leaveTimer()','crumb')+
     '<h1>'+esc(event.n)+'</h1><div class="row"><span class="status s'+(done?1:event.s)+'">'+(done?'Завершён':t.started?'Идёт турнир':statusNames[event.s])+'</span>'+icons.Calendar+date(event.day)+' · '+event.hour+'　UTC+4　 /　'+short[event.m]+'　 /　Бай-ин '+money(event.fee)+'</div>'+
     '<div id="cardTabs">'+[0,1,5,2,3,4].map(i=>'<button aria-selected="'+(i===tab)+'" onclick="cardTab('+i+')">'+icons[glyph[i]]+tabs[i]+'</button>').join('')+'</div>';
+  $('#cardTabs button[onclick="cardTab(5)"]').classList.toggle('hasPlan',!!event.raw.layout?.plans?.length);
   const tool=!done&&(tab===2||tab===3);
   deskEl.hidden=!tool;deskEl.dataset.tab=tab;body.hidden=tool;
   if(tool){

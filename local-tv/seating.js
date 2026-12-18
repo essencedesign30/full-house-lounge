@@ -21,9 +21,15 @@
    tables+='<div class="box tableBox"><div class="feltTable"><div class="rail"></div><div class="dealer"><h2>Стол '+table+'</h2><small>'+here.length+' из '+size+' мест</small></div>'+places+'</div></div>';
   }
   body.innerHTML='<div class="row seatActions"><h2>Рассадка</h2><span class="muted">'+used+' из '+group.length+' игроков за столами　·　Свободно '+(count*size-used)+'</span><div class="push row">'+toolbar+'</div></div>'+
-   '<div class="room"><div class="tables">'+tables+'</div><div class="box reserve"><h2>Без места · '+waiting.length+'</h2><p class="muted">'+(done?'Итоговая схема турнира':!group.length?'Подтвердите заявки на вкладке «Участники».':waiting.length?'Выберите игрока или свободное место на схеме.':'Все подтверждённые игроки за столами.')+'</p>'+
+   '<div id="balanceDesk"></div><div class="room"><div class="tables">'+tables+'</div><div class="box reserve"><h2>Без места · '+waiting.length+'</h2><p class="muted">'+(done?'Итоговая схема турнира':!group.length?'Подтвердите заявки на вкладке «Участники».':waiting.length?'Выберите игрока или свободное место на схеме.':'Все подтверждённые игроки за столами.')+'</p>'+
    waiting.map(p=>button(esc(seatLabel(p))+icons.ChevronRight,'movePlayer('+players().indexOf(p)+')','unseated')).join('')+
    (!done?'<hr><small>Нажмите на занятое место для пересадки или обмена. Изменения сразу видны игроку.</small>':'')+'</div></div>';
+  balancePanel($('#balanceDesk'),event.raw.layout,players(),modal,
+   fields=>send('seating',fields),async()=>{
+    const res=await clubFetch('/seating',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({eventId:event.id,action:'history'})});
+    if(!res.ok)throw Error();
+    return res.json()
+   },done);
   if(done)body.querySelectorAll('button').forEach(b=>b.disabled=true);
  }
  window.arrangeCard=(action,fields={})=>{

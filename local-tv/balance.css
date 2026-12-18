@@ -1,0 +1,19 @@
+.balancePanel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border:1px solid #dcb77155;background:#0b241c;border-radius:14px}
+.balancePanel>div{flex:1;color:#eed29d;font-weight:600}
+.balancePanel .balReview{color:#082218;background:#ebcc91;border-color:transparent}
+.balancePanel .balHistory{color:#e8c98c;background:transparent}
+#balPreview,#balLog{display:grid;gap:12px;min-width:0}
+#balPreview h3,#balLog h3{margin:12px 0;color:#e8c98c;font:600 19px Georgia,serif}
+#balPreview p,#balLog p{font-size:14px;color:#c5d3c9;margin:6px 0}
+.balCounts{display:flex;flex-wrap:wrap;gap:6px 14px}
+.balCounts span{background:#12352a;border-radius:8px;padding:8px;font-size:14px}
+.balMove{display:flex;justify-content:space-between;align-items:center;gap:5px 12px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid #dcb77133;overflow-wrap:anywhere}
+.balMove span{font-size:14px;color:#edd095}
+#balPreview button{width:100%;min-height:44px}
+#balPreview .issue:empty{display:none}
+dialog:has(#balPreview),dialog:has(#balLog){overflow:auto;max-height:90dvh}
+#tables .balancePanel{margin:16px 0;padding:12px;gap:8px}
+#tables .balancePanel>div{flex-basis:100%;font-size:15px}
+#tables .balancePanel button{font-size:14px;padding:8px;flex:auto}
+button.hasPlan{position:relative}
+button.hasPlan::after{content:'';position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ffcf74}

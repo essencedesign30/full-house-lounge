@@ -20,6 +20,8 @@ for (const name of ['admin','tv','mobile']) {
     .replace('{{notifications.js}}', () => fs.readFileSync('notifications.js','utf8'))
     .replace('{{players.js}}', () => fs.readFileSync('players.js','utf8'))
     .replace('{{card.js}}', () => fs.readFileSync('card.js','utf8').replace('/* seating */',()=>fs.readFileSync('seating.js','utf8')))
+    .replace('{{balance.js}}', () => fs.readFileSync('balance.js','utf8'))
+    .replace('{{balance.css}}', () => fs.readFileSync('balance.css','utf8'))
     .replace('{{card.css}}', () => fs.readFileSync('card.css','utf8'))
     .replace('{{render.js}}', () => fs.readFileSync('render.js','utf8'))
     .replace(/{{([\w.]+)}}/g, (_,asset) => {

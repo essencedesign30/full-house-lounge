@@ -87,6 +87,7 @@ $('#mini').onclick=()=>tab('timer');
 function apply(data){
  const changed=JSON.stringify(eventData)!==JSON.stringify(data);
  eventData=data;
+ $('[data-page="tables"]').classList.toggle('hasPlan',!!data.layout.plans?.length);
  if(changed)render();
  draw()
 }
@@ -140,6 +141,11 @@ function render(){
   return
  }
  const {count,size}=e.layout,group=eligible(),waiting=group.filter(p=>!p.position);
+ balancePanel($('#balanceMobile'),e.layout,people(),sheet,fields=>send('seating',fields),async()=>{
+  const res=await request('seating',{action:'history'},AbortSignal.timeout(6000));
+  if(!res.ok)throw Error();
+  return res.json()
+ });
  $('#totals').textContent='За столами '+(group.length-waiting.length)+' из '+group.length+' · Без места '+waiting.length;
  $('#auto').disabled=!group.length;$('#fill').disabled=!waiting.length;
  $('#waiting').innerHTML=waiting.length?'<h3>Без места</h3>'+waiting.map(p=>person(p,status(p)+' · '+p.id.slice(0,5))).join(''):'';

@@ -1,3 +1,4 @@
+import {balancePlans,seatingHistory} from './balance.ts';
 import {sharedClock} from './shared-clock.ts';
 import {accessPanel} from './access.ts';
 import {listStructures,saveStructure} from './structures.ts';
@@ -130,6 +131,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     await saveStructure(q,b,userId,stamp);
    }else if(method==='POST'&&path==='/api/club/manage/seating'&&desktop){
     const event=await eventById(b.eventId);
+    if(b.action==='history')return {status:200,body:{history:await seatingHistory(q,event.id)}};
     const change=await arrange(q,event,b);
     const notify=notifier(q,store,event,stamp);
     const old=change.before.positions,next=change.after.positions;
@@ -287,11 +289,15 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
    const events=rows.map(readEvent).filter(e=>!e.rules.archived).map(event=>{
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
+    const players=admin?people.filter(r=>r.status!=='cancelled').map(person):[];
+    const layout=seating?.layouts.get(event.id)??defaultLayout(event.capacity);
+    const plans=desktop&&!event.finishedAt&&event.rules.kind==='Турнир'
+      ?balancePlans(event.id,layout,players.filter(p=>p.status==='confirmed'&&!p.seat?.out)):[];
     return {...event,...eventTime(event,now),
      ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:event.rules.entryRub==null?sampleAnnouncement:{address:sampleAnnouncement.address,entryRub:event.rules.entryRub,bonuses:[]}}:{}),
      available:event.capacity-Number(tally?.reserved??0),attended:Number(tally?.present??0),mine:mine?person(mine):null,
-     ...(desktop?{layout:seating?.layouts.get(event.id)??defaultLayout(event.capacity),chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),
-     ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
+     ...(desktop?{layout:{...layout,plans},chips:seatData.filter(s=>s.eventId===event.id).reduce((sum,s)=>sum+event.rules.stack+extras(s,event.rules.stack),0)}:{}),
+     ...(admin?{players}:{})};
    });
    if(mobileEvent!==undefined){
     const event=events.find(e=>e.id===mobileEvent)!;
