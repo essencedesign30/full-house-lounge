@@ -238,7 +238,7 @@ export function clubView(h,state,a){
  }
  function publish(t){
   if(t.publishedAt)return p('Итоги опубликованы. Исправления видны сразу, без повторного уведомления.');
-  return btn('Опубликовать результаты',()=>{if(confirm('Обновить рейтинг и отправить итоги участникам?'))a.loadClub(true,{notice:'Итоги опубликованы.'},{path:'publish',body:{eventId:t.id,revision:t.revision}})},'button')
+  return btn('Опубликовать результаты',()=>{if(window.confirm('Обновить рейтинг и отправить итоги участникам?'))a.loadClub(true,{notice:'Итоги опубликованы.'},{path:'publish',body:{eventId:t.id,revision:t.revision}})},'button')
  }
  const content=screen==='ranking'&&data.ranking?leaderboard():showTournament?div('club-stack',back(),tournament(event)):screen==='archive'?archive():screen==='history'?history():screen==='log'?log():screen==='form'?form():screen==='preview'?preview():
   screen==='stats-form'&&r?editStats(event,r):screen==='stats'&&r?div('club-stack',small('← К участникам',()=>go('event')),statCard(event,r)):

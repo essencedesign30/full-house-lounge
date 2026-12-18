@@ -268,6 +268,30 @@ try{
  await cdp('Network.setBlockedURLs',{urls:[]});
  await click('Сохранить результат');await until(has('48,75'));await fits();
  await viewport(390,844);await shot('stats');await click('К участникам');await until(has('48,75 очк.'));await shot('roster');
+ // The player's history must not expose the manager's draft.
+ await click('Профиль');await until(has('Мои турниры'));await click('Мои турниры');
+ await until(has('Итоги ещё не внесены'));
+ assert.equal(await evaluate(has('48,75 очк.')),false);
+ await click('Главная');await until(has('Управление'));await click('Управление');
+ await until(has('Итоги турниров'));await click('Итоги турниров');await until(has('Выбери дату'));
+ await tap('.event-row');await until(has('Опубликовать результаты'));
+ for(const [place,points] of [['2','20'],['3','0']]){
+  await click('Внести итог');await until(has('Внести показатели'));await click('Внести показатели');
+  await until(has('Сохранить результат'));await field('stat-place',place);await field('stat-points',points);
+  await click('Сохранить результат');await until(has('Исправить показатели'));await click('К участникам');
+  await until(has('48,75 очк.'));
+ }
+ const acceptPublish=event=>{
+  const msg=JSON.parse(event.data);
+  if(msg.method==='Page.javascriptDialogOpening'&&msg.params.type==='confirm'){
+   socket.removeEventListener('message',acceptPublish);
+   void cdp('Page.handleJavaScriptDialog',{accept:true});
+  }
+ };
+ socket.addEventListener('message',acceptPublish);
+ await click('Опубликовать результаты');await until(has('Итоги опубликованы.'));
+ await click('К итогам');await until(has('Выбери дату'));
+
  await click('К расписанию');await click('Итоги турниров');await until(has('Выбери дату'));await click('Классический холдем');await until(has('65 очк.'));await click('65 очк.');await until(has('Турнирные очки'));await click('К участникам');await click('К итогам');await click('К расписанию');await click('Журнал действий');await until(has('Добавлен результат'));await until(has('Событие завершено'));
  await click('Профиль');await until(has('Мои турниры'));await click('Мои турниры');await until(has('48,75 очк.'));await until(has('100 очк.'));await until(has('65 очк.'));
  assert.equal(await evaluate('document.querySelectorAll(".event-row").length'),3);
