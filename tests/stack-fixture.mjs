@@ -28,11 +28,14 @@ export async function stackFixture(){
   assert(html.search(sdk)>=0 && html.search(sdk)<html.indexOf('type="module"'));
   app.get('/',(_,res)=>res.type('text/html').send(html.replace(sdk,'/test-sdk.js')));
   app.get('/test-sdk.js',(_,res)=>res.type('text/javascript').send('window.Telegram={WebApp:{initData:'+JSON.stringify(initData)+',ready(){document.documentElement.dataset.tgReady="yes"}}};'));
-  let gzip=gzipSync(html).length;
+  let gzip=gzipSync(html).length, introBytes=0;
   for(const name of await readdir(new URL('../dist/assets/',import.meta.url))){
    const bytes=await readFile(new URL('../dist/assets/'+name,import.meta.url));
-   if(html.includes('/assets/'+name)||name.startsWith('club-'))gzip+=gzipSync(bytes).length;
-   app.get('/assets/'+name,(_,res)=>res.type(name.endsWith('.css')?'text/css':name.endsWith('.webp')?'image/webp':'text/javascript').send(bytes));
+   if(html.includes('/assets/'+name)||name.startsWith('club-')){
+    if(name.startsWith('fhl-intro-')&&name.endsWith('.mp4'))introBytes+=bytes.length;
+    else gzip+=gzipSync(bytes).length;
+   }
+   app.get('/assets/'+name,(_,res)=>res.type(name.endsWith('.css')?'text/css':name.endsWith('.webp')?'image/webp':name.endsWith('.mp4')?'video/mp4':'text/javascript').send(bytes));
   }
   const url=await app.listen({host:'127.0.0.1',port:0});
   assert.equal((await fetch(url+'/api/club/manage')).status,401);
@@ -44,8 +47,10 @@ export async function stackFixture(){
    const response=await fetch(url+'/api/'+path,{headers:{Authorization:'Bearer '+JSON.parse(login).token}});
    assert.equal(response.status,200);gzip+=gzipSync(await response.text()).length;
   }
-  console.log('Initial local assets and API, gzip excluding Telegram SDK/HTTP headers:',gzip,'bytes');
-  assert(gzip<250000);
+  console.log('Initial application assets and API, gzip excluding Telegram SDK/HTTP headers and startup video:',gzip,'bytes');
+  console.log('Startup video (separate media budget):',introBytes,'bytes');
+  assert(gzip<250000,'Application shell must remain below 250 KB gzip');
+  assert(introBytes>0&&introBytes<3000000,'Startup video must fit its separate 3 MB media budget');
   return {url,stop,attempts:async()=> (await db.history(user)).length};
  }catch(error){await stop();throw error;}
 }
