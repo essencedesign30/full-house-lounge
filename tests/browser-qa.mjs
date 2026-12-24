@@ -63,10 +63,10 @@ try{
  assert.equal(await cssColor('.tour-card','::before'),'rgb(6, 84, 57)');
  assert.equal(await cssColor('.tour-label'),'rgb(153, 34, 54)');
  assert.equal(await evaluate('document.querySelector(".tour-artwork").dataset.cover'),'mode-holdem');
- await until('getComputedStyle(document.querySelector(".tour-artwork")).backgroundImage.includes("mode-holdem")');
+ await until('getComputedStyle(document.querySelector(".tour-artwork"),"::before").backgroundImage.includes("mode-holdem")');
  for(const width of [320,375,390,520]){
   await viewport(width,844);
-  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth && [".tour-title",".tour-header",".tour-label"].every(s=>document.querySelector(s).getBoundingClientRect().right<=document.querySelector(".tour-artwork").getBoundingClientRect().right-document.querySelector(".tour-artwork").getBoundingClientRect().width*.50)'),true,'Tournament heading and illustration fit at '+width);
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth && [".tour-title",".tour-header",".tour-label"].every(s=>(()=>{const el=document.querySelector(s),r=el.getBoundingClientRect(),card=el.closest(".tour-card").getBoundingClientRect();return r.left>=card.left&&r.right<=card.right&&el.scrollWidth<=el.clientWidth+1})())'),true,'Tournament heading and illustration fit at '+width);
  }
  await viewport(390,844);
  const initialTime=await evaluate('document.querySelector(".tour-ticks").textContent');
@@ -261,9 +261,9 @@ try{
  await click('Изменить');await until(has('Изменить событие'));await field('event-capacity','9');await click('Предпросмотр карточки');await until(has('9 из 9'));await click('Сохранить в расписании');await until(has('Событие сохранено'));
  await click('К расписанию');await click('Создать событие');await until(has('Новое событие'));await evaluate('(()=>{const s=document.querySelector("#event-template");s.value="classic";s.dispatchEvent(new Event("change",{bubbles:true}))})()');
  await until('document.querySelectorAll(".poster-option").length===14');
- await click('Mystery Bounty');await until('document.getElementById("cover-mystery-bounty").getAttribute("aria-pressed")==="true"');
+ await tap('#cover-mode-bounty');await until('document.getElementById("cover-mode-bounty").getAttribute("aria-pressed")==="true"');
  await click('Предпросмотр карточки');await until(has('24 из 24'));
- assert.equal(await evaluate('document.querySelector(".club-poster").dataset.cover'),'mystery-bounty');
+ assert.equal(await evaluate('document.querySelector(".club-poster").dataset.cover'),'mode-bounty');
  await click('Сохранить в расписании');await until(has('Событие сохранено'));
  await click('К расписанию');await until(has('За столами'));
  await tap('.club-stack>.club-stack .event-row');await until(has('Завершить турнир'));await click('Завершить турнир');await until(has('Подтвердить завершение'));await click('Подтвердить завершение');await until(has('Внести итог'));
