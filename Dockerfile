@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY web ./web
+COPY src/core ./src/core
 COPY vite.config.ts tsconfig.json ./
 RUN npm run build && npm prune --omit=dev
 
