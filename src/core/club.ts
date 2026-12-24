@@ -1,4 +1,5 @@
-export const templates = [
+import {modes,modeCover} from './formats.ts';
+const legacyTemplates = [
  {id:'intro',version:1,name:'Вводный вечер',kind:'Обучение',capacity:8,
   description:'Познакомимся с картами, разберём порядок ходов и сыграем первые раздачи с подсказками ведущего.',
   stack:5000,lateMinutes:0,levels:['25 / 50','50 / 100','75 / 150','100 / 200'],minutes:15,breaks:'10 минут после второго уровня',ante:'Без анте',rebuys:'Нет',addons:'Нет'},
@@ -9,7 +10,25 @@ export const templates = [
   description:'Обязательные ставки растут каждые 10 минут. Потренируемся принимать решения с небольшим запасом фишек.',
   stack:10000,lateMinutes:20,levels:['100 / 200','200 / 400','400 / 800','600 / 1 200','1 000 / 2 000'],minutes:10,breaks:'5 минут после третьего уровня',ante:'Без анте',rebuys:'До конца второго уровня',addons:'На первом перерыве'}
 ];
-export type Rules=typeof templates[number]&{coverId?:string};
+export type Rules=typeof legacyTemplates[number]&{coverId?:string};
+const settings:Record<string,Partial<Rules>>={
+ bounty:{description:'Mystery Bounty — загадочная награда и рулетка за каждые два нокаута.',rebuys:'По регламенту клуба'},
+ ghost:{description:'Ghost Seat — в игре участвует призрачная рука с дополнительными картами.'},
+ deep:{description:'Увеличенный стартовый стек для более глубокой игры.',stack:40000},
+ knockout:{description:'Bounty K.O. — награды за выбитых соперников.'},
+ reentry:{description:'Повторный вход в турнир по прогрессивному регламенту клуба.',rebuys:'Повторный вход до конца поздней регистрации'},
+ roulette:{description:'Roulette Re-Buy — дополнительные условия ребая определяет рулетка.',rebuys:'По регламенту клуба'},
+ pro:{description:'Турнир для опытных игроков с более глубоким стеком.',stack:30000},
+ freeroll_classic:{description:'Классический турнир со свободным входом.'},
+ freeroll_ko:{description:'Фриролл с форматом Bounty K.O.'}
+};
+export const templates:Rules[]=[
+ ...legacyTemplates,
+ {...legacyTemplates[0],id:'academy',name:'Академия покера'},
+ ...modes.filter(m=>m.status==='tournament'&&m.id!=='holdem').map(m=>({
+  ...legacyTemplates[1],...settings[m.id],id:m.id,name:m.title,capacity:36,coverId:modeCover(m.id)
+ }))
+];
 export type Event={id:string;rules:Rules;startsAt:string;capacity:number;finishedAt:string|null;revision:number};
 export type Registration={id:string;status:'pending'|'confirmed'|'cancelled';attended:boolean;revision:number};
 

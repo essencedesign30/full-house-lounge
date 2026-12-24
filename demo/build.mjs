@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {build,transformSync} from 'esbuild';
 const sources=new Map([['web/mobile.js','demo/mobile.js'],['club.json','demo/club.json']].map(([to,from])=>[to,fs.readFileSync(from,'utf8')]));
-const read=p=>sources.get(p)??fs.readFileSync(p.startsWith('web/')?p:'src/'+p,'utf8');
+const read=p=>sources.get(p)??fs.readFileSync(p.startsWith('web/')||p.startsWith('src/')?p:'src/'+p,'utf8');
 const write=(p,s)=>sources.set(p,s);
 for(const c of ['academy','learning']){
  const p='core/'+c+'.ts';
@@ -20,8 +20,11 @@ const files={name:'mobile',setup(builder){
 }};
 const js=(await build({entryPoints:['web/preview.js'],bundle:true,format:'iife',platform:'browser',write:false,target,minify:true,plugins:[files]})).outputFiles[0].text;
 let css=transformSync(read('web/styles.css'),{target,loader:'css',minify:true}).code;
-css=css.replace(/url\(['"]?(?:\.\/)?([\w-]+\.webp)['"]?\)/g,(_,name)=>'url(data:image/webp;base64,'+fs.readFileSync('web/'+name).toString('base64')+')');
-const doc=read('web/preview.html').replace('<link rel="stylesheet" href="/styles.css">',()=>'<style>'+css+'</style>').replace('<script type="module" src="/preview.js"></script>',()=>'<script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
-if(doc.includes('.webp')||doc.includes('fetch('))throw Error('Network reference left');
+const lazyMedia=new Set(['frame-mercury-essence-animated.webp','frame-mercury-saturnalia-animated.webp',
+ ...['crown','win-streak','hunter','marathon','consistency','fighter','ten-wins','monthly-no1'].map(id=>'frame-achievement-'+id+'-animated.webp')]);
+css=css.replace(/url\(['"]?(?:\.\/)?([\w-]+\.webp)['"]?\)/g,(_,name)=>lazyMedia.has(name)?'url("./web/'+name+'")':'url(data:image/webp;base64,'+fs.readFileSync('web/'+name).toString('base64')+')');
+const doc=read('web/preview.html').replace('src="./fhl-intro.mp4"','src="./web/fhl-intro.mp4"').replace('poster="./fhl-intro-poster.webp"',()=> 'poster="data:image/webp;base64,'+fs.readFileSync('web/fhl-intro-poster.webp').toString('base64')+'"').replace('<link rel="stylesheet" href="/styles.css">',()=>'<style>'+css+'</style>').replace('<script type="module" src="/preview.js"></script>',()=>'<script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
+const checked=[...lazyMedia].reduce((html,name)=>html.replaceAll('./web/'+name,''),doc);
+if(checked.includes('.webp')||doc.includes('fetch('))throw Error('Network reference left');
 fs.writeFileSync('index.html',doc);
 console.log('Demo ready: index.html');

@@ -35,15 +35,21 @@ try{
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('WebSocket timeout')),4000);socket.addEventListener('open',()=>{clearTimeout(timer);resolve();},{once:true});socket.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('WebSocket failed'));},{once:true});}); console.log('Browser DevTools connected');
  let id=0;const pending=new Map();
  socket.addEventListener('message',event=>{const message=JSON.parse(event.data);if(message.id&&pending.has(message.id)){const {resolve,reject}=pending.get(message.id);pending.delete(message.id);message.error?reject(new Error(JSON.stringify(message.error))):resolve(message.result);}});
- function cdp(method,params={}){return new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(new Error('CDP timeout: '+method));},5000);pending.set(n,{resolve:(r)=>{clearTimeout(timer);resolve(r);},reject:(e)=>{clearTimeout(timer);reject(e);}});socket.send(JSON.stringify({id:n,method,params}));});}
+ function cdp(method,params={}){return new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(new Error('CDP timeout: '+method+(params.expression?' '+params.expression.slice(0,120):'')));},5000);pending.set(n,{resolve:(r)=>{clearTimeout(timer);resolve(r);},reject:(e)=>{clearTimeout(timer);reject(e);}});socket.send(JSON.stringify({id:n,method,params}));});}
  async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
  async function until(expression){for(let i=0;i<80;i++){if(await evaluate(expression))return;await delay(100);}throw new Error('Timeout: '+expression+'; body: '+await evaluate('document.body.innerText'));}
  const has=text=>'document.body?.innerText.toLowerCase().includes('+JSON.stringify(text.toLowerCase())+')';
  async function click(text){const expression='[...document.querySelectorAll("button")].find(b=>b.textContent.includes('+JSON.stringify(text)+')&&!b.disabled)?.click()';await evaluate(expression);}
  async function viewport(width,height){await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});}
+ async function skipStartup(){
+  await until('document.getElementById("startup-splash").hidden||!document.getElementById("startup-skip").hidden');
+  await evaluate('document.getElementById("startup-skip").click()');
+  await until('document.getElementById("startup-splash").hidden');
+ }
  await cdp('Page.enable');await viewport(390,844);await cdp('Page.navigate',{url});
  const aligned=async selector=>assert.equal(await evaluate('Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).every(el=>{const style=getComputedStyle(el);return style.fontVariantNumeric.includes("lining-nums")&&style.fontVariantNumeric.includes("tabular-nums")&&!style.fontFamily.includes("Georgia")})'),true);
  await until(has('Ближайший турнир'));
+ await skipStartup();
  await aligned('.date-tile strong');
  await until(has(stack?'Привет, ClubTester!':'Привет, essence!'));
  assert.equal(await evaluate('document.querySelector(".nav-button.active").textContent'),'Главная');
@@ -56,8 +62,8 @@ try{
  const cssColor=(selector,pseudo='')=>evaluate('getComputedStyle(document.querySelector('+JSON.stringify(selector)+'),'+JSON.stringify(pseudo)+').backgroundColor');
  assert.equal(await cssColor('.tour-card','::before'),'rgb(6, 84, 57)');
  assert.equal(await cssColor('.tour-label'),'rgb(153, 34, 54)');
- assert.equal(await evaluate('document.querySelector(".tour-artwork").dataset.cover'),'classic');
- await until('getComputedStyle(document.querySelector(".tour-artwork")).backgroundImage.includes("cover-classic")');
+ assert.equal(await evaluate('document.querySelector(".tour-artwork").dataset.cover'),'mode-holdem');
+ await until('getComputedStyle(document.querySelector(".tour-artwork")).backgroundImage.includes("mode-holdem")');
  for(const width of [320,375,390,520]){
   await viewport(width,844);
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth && [".tour-title",".tour-header",".tour-label"].every(s=>document.querySelector(s).getBoundingClientRect().right<=document.querySelector(".tour-artwork").getBoundingClientRect().right-document.querySelector(".tour-artwork").getBoundingClientRect().width*.50)'),true,'Tournament heading and illustration fit at '+width);
@@ -110,7 +116,7 @@ try{
  if(process.env.QA_SCREENSHOT){const shot=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.QA_SCREENSHOT,Buffer.from(shot.data,'base64'));}
  await click('Уравнять');await until(has('Вариант с повышенным риском'));assert.equal(await evaluate('document.querySelectorAll(".pcard.back").length'),0);
  await click('Вернуться в Академию');await until(has('1 / 6'));
- await cdp('Page.reload');await until(has('Ближайший турнир'));await click('Академия');await until(has('1 / 6'));
+ await cdp('Page.reload');await until(has('Ближайший турнир'));await skipStartup();await click('Академия');await until(has('1 / 6'));
  await click('Последний разбор');await until(has('Вариант с повышенным риском'));
  await click('Повторить ситуацию');await until(has('Твоё решение'));
  await click('Сбросить');await until(has('Предпочтительный вариант в примере'));
@@ -131,20 +137,20 @@ try{
  await viewport(390,844);
  await click('Вернуться в Академию');await until(has('3 / 6'));
  await click('Профиль');await until(has('РОЗА НАВЫКОВ'));
- await until(has('Глобальный рейтинг'));await until(has('Награды'));
+ await until(has('Глобальный рейтинг'));await until(has('Достижения'));
  assert.equal(await evaluate('document.querySelector(".rating-line strong").innerText'),stack?'№ 1 из 1':'№ 1 из 3');
  await aligned('.rating-line strong');
  await click('Каталог рамок');await until(has('Примерь рамку'));
  assert.equal(await evaluate('location.hash'),'#frames');
- assert.equal(await evaluate('document.querySelectorAll(".frame-choice .frame-art").length'),stack?5:6);
- assert.equal(await evaluate('Array.from(document.querySelectorAll(".frame-choice .frame-art")).every(el=>el.getAnimations({subtree:true}).length>0)'),true);
+ assert.equal(await evaluate('document.querySelectorAll(".frame-choice .frame-art").length'),stack?12:15);
+ assert.equal(await evaluate('Array.from(document.querySelectorAll(".frame-choice .frame-art")).every(el=>el.matches(".mercury-art,.achievement-art")?getComputedStyle(el).backgroundImage.includes("-animated"):el.getAnimations({subtree:true}).length>0)'),true);
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await until('Array.from(document.querySelectorAll(".frame-art")).every(el=>!el.getAnimations({subtree:true}).length)');
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
  await evaluate('document.getElementById("choose-matrix").click()');await until(has('Надеть «Матрица»'));
  assert.equal(await evaluate('document.querySelectorAll(".matrix-arrival").length'),32);
  await click('Надеть «Матрица»');await until(has('На аватаре — Матрица'));
- await cdp('Page.reload');await until(has('На аватаре — Матрица'));
+ await cdp('Page.reload');await until(has('На аватаре — Матрица'));await skipStartup();
  await click('← В профиль');await until('document.querySelector(".player-banner .ring-matrix .matrix-rain")!==null');
  await click('Главная');await until('document.querySelectorAll(".welcome .matrix-arrival").length===20');
  await click('Профиль');await until(has('Каталог рамок'));await click('Каталог рамок');
@@ -154,7 +160,7 @@ try{
   await evaluate('document.getElementById("choose-ascii").click()');await until(has('Надеть «essence ASCII»'));
   assert.equal(await evaluate('document.querySelectorAll(".code-wheel text").length'),36);
   await click('Надеть «essence ASCII»');await until(has('На аватаре — essence ASCII'));
-  await cdp('Page.reload');await until(has('На аватаре — essence ASCII'));
+  await cdp('Page.reload');await until(has('На аватаре — essence ASCII'));await skipStartup();
   await click('← В профиль');await until('document.querySelector(".player-banner .ring-ascii .signature-tag")!==null');
   await click('Главная');await until('document.querySelector(".welcome .ring-ascii .code-wheel")!==null');
   await click('Профиль');await until(has('Каталог рамок'));await click('Каталог рамок');
@@ -174,11 +180,11 @@ try{
   const input=document.getElementById("photo-file");input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));
  })()`);
  await until('document.querySelector(".player-banner img")?.naturalWidth===320');
- await cdp('Page.reload');await until('document.querySelector(".welcome .ring-ruby img")?.naturalWidth===320');
+ await cdp('Page.reload');await until('document.querySelector(".welcome .ring-ruby img")?.naturalWidth===320');await skipStartup();
  await click('Профиль');await until(has('Изменить аватар'));await click('Изменить аватар');await until(has('Сбросить фото'));
  await click('Сбросить фото');await until('!document.querySelector(".player-banner img")');await click('Закрыть настройки');
  await click('Каталог рамок');await until(has('Примерь рамку'));
- await cdp('Page.reload');await until(has('На аватаре — Рубин'));
+ await cdp('Page.reload');await until(has('На аватаре — Рубин'));await skipStartup();
  await click('Золото');await until(has('Надеть «Золото»'));await click('Надеть «Золото»');await until(has('На аватаре — Золото'));
  await click('← В профиль');await until(has('РОЗА НАВЫКОВ'));
  await until('!document.querySelector(".appearance")');
@@ -226,7 +232,9 @@ try{
  await click('Рассчитать победителя');await until('document.querySelector(".table-results")!==null');
  assert.equal(await evaluate('document.querySelector(".table-results").innerText.includes("990 возможных")'),true);
  await evaluate('document.getElementById("sim-board-4").click()');await until('document.querySelector(".card-picker-sheet")!==null');
- await evaluate('document.getElementById("suit-s").click()');await evaluate('document.getElementById("pick-As").click()');await until('document.querySelector(".card-picker-sheet")===null');
+ assert.equal(await evaluate('document.querySelectorAll(".picker-deck .picker-card").length'),52);
+ assert.equal(await evaluate('document.querySelector(".picker-suits")===null'),true);
+ await evaluate('document.getElementById("pick-As").click()');await until('document.querySelector(".card-picker-sheet")===null');
  await click('Рассчитать победителя');await until('document.querySelector(".table-results")!==null');
  assert.equal(await evaluate('document.querySelector(".table-results .calc-hero-metric strong").textContent'),'Ты');
  assert.equal(await evaluate('document.querySelector(".table-results").innerText.includes("Флеш")'),true);
@@ -252,7 +260,7 @@ try{
  await click('Предпросмотр карточки');await until(has('11 из 11'));await click('Сохранить в расписании');await until(has('Событие сохранено'));await fits();
  await click('Изменить');await until(has('Изменить событие'));await field('event-capacity','9');await click('Предпросмотр карточки');await until(has('9 из 9'));await click('Сохранить в расписании');await until(has('Событие сохранено'));
  await click('К расписанию');await click('Создать событие');await until(has('Новое событие'));await evaluate('(()=>{const s=document.querySelector("#event-template");s.value="classic";s.dispatchEvent(new Event("change",{bubbles:true}))})()');
- await until('document.querySelectorAll(".poster-option").length===4');
+ await until('document.querySelectorAll(".poster-option").length===14');
  await click('Mystery Bounty');await until('document.getElementById("cover-mystery-bounty").getAttribute("aria-pressed")==="true"');
  await click('Предпросмотр карточки');await until(has('24 из 24'));
  assert.equal(await evaluate('document.querySelector(".club-poster").dataset.cover'),'mystery-bounty');

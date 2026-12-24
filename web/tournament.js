@@ -1,3 +1,4 @@
+import {modes,modeFor,modeCover} from '../src/core/formats.ts';
 // Icon nodes from Lucide 1.8.0. See docs/LUCIDE-LICENSE.txt.
 const icons={"gift":[["path",{"d":"M12 7v14"}],["path",{"d":"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"}],["path",{"d":"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"}],["rect",{"x":"3","y":"7","width":"18","height":"4","rx":"1"}]],"chevron":[["path",{"d":"m6 9 6 6 6-6"}]]};
 const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Astrakhan',day:'numeric',month:'long'});
@@ -38,16 +39,17 @@ function clockRef(club,refresh){
 }
 
 export const tournamentCovers=[
- {id:'classic',label:'Классика'},
- {id:'turbo',label:'Турбо'},
- {id:'mystery-bounty',label:'Mystery Bounty'},
- {id:'ghost-seat',label:'Ghost Seat'}
+ ...modes.filter(m=>m.status==='tournament').map(m=>({id:modeCover(m.id),label:m.title})),
+ {id:'turbo',label:'Турбо'},{id:'classic',label:'Классика (прежняя обложка)'},
+ {id:'mystery-bounty',label:'Mystery Bounty (прежняя обложка)'},{id:'ghost-seat',label:'Ghost Seat (прежняя обложка)'}
 ];
 export function coverFor(rules){
  if(tournamentCovers.some(c=>c.id===rules.coverId))return rules.coverId;
+ const mode=modeFor(rules);
+ if(mode)return modeCover(mode.id);
  const title=rules.name.toLowerCase();
- if(/mystery|мистери/.test(title))return 'mystery-bounty';
- if(/ghost|(?:^|\s)гост(?:[ -]?сит)?(?:\s|$)|призрак/.test(title))return 'ghost-seat';
+ if(/mystery|мистери/.test(title))return modeCover('bounty');
+ if(/ghost|(?:^|\s)гост(?:[ -]?сит)?(?:\s|$)|призрак/.test(title))return modeCover('ghost');
  if(/турбо|turbo/.test(title))return 'turbo';
  if(/классик|классическ|classic/.test(title))return 'classic';
  return tournamentCovers.find(c=>c.id===rules.id)?.id??'portrait';
@@ -126,7 +128,7 @@ export function tournamentCard(h,t,state,a,{nearest=false,booking,status,code}){
    div('tour-location',meta.entryRub!=null?span('tour-fee','Взнос ',h('strong',null,number.format(meta.entryRub)+' ₽'),' · '):null,
     (meta.address||'г. Астрахань').replace(/, (?=\d+\S*$)/,',\u00a0')),
    bonuses.length?h('div',{id:bonusId,className:'tour-bonuses',hidden:!expanded},
-    ...bonuses.map((b,i)=>h('div',{className:'tour-perk',key:i},icon('gift'),span('perk-text',b)))):null,
+    ...bonuses.map((b,i)=>h(/2\s*гис/i.test(b)?'a':'div',{className:'tour-perk',key:i,...(/2\s*гис/i.test(b)?{href:'https://2gis.ru/astrakhan/firm/70000001118792060/tab/reviews',target:'_blank',rel:'noopener noreferrer'}:{})},icon('gift'),span('perk-text',b)))):null,
    div('tour-attendance',
     h('progress',{className:'tour-meter',max:t.capacity,value:reserved,'aria-label':'Занятые места'}),
     div('tour-counts',span('tour-reserved','Записалось ',h('strong',null,reserved),' из ',t.capacity),

@@ -20,8 +20,9 @@ export function tableCalculatorView(h,state,a){
    e('button',{type:'button',className:'picker-backdrop','aria-label':'Закрыть выбор карты',onClick:a.tableClosePicker}),
    e('section',{className:'card-picker-sheet',role:'dialog','aria-modal':'true','aria-label':'Выбрать карту',onKeyDown:ev=>{if(ev.key==='Escape')a.tableClosePicker();}},
     e('div',{className:'picker-grip'}),e('div',{className:'picker-title'},e('div',null,eye('ВЫБОР КАРТЫ'),e('h2',null,selected)),btn('×',a.tableClosePicker,'picker-close')),
-    e('div',{className:'picker-suits'},...Object.entries(suits).map(([s,g])=>e('button',{type:'button',key:s,id:'suit-'+s,className:'picker-suit '+(s===t.suit?'active ':'')+(['h','d'].includes(s)?'red':''),onClick:()=>a.tableSuit(s),'aria-pressed':t.suit===s},e('span',null,g),e('small',null,suitNames[s])))),
-    e('div',{className:'picker-ranks'},...[...'23456789TJQKA'].map(rank=>{const code=rank+t.suit;return e('button',{type:'button',key:code,id:'pick-'+code,className:'picker-card '+(code===current?'chosen':''),disabled:used.has(code),'aria-label':(rankNames[rank]??rank)+' '+suitNames[t.suit]+(used.has(code)?', уже используется':''),onClick:()=>a.tableChooseCard(code)},card(code));})),
+    e('div',{className:'picker-deck',role:'group','aria-label':'Все 52 карты'},...Object.keys(suits).map(s=>
+     e('div',{className:'picker-deck-suit',key:s,role:'group','aria-label':suitNames[s]},
+      ...[...'AKQJT98765432'].map(rank=>{const code=rank+s;return e('button',{type:'button',key:code,id:'pick-'+code,className:'picker-card '+(code===current?'chosen':''),disabled:state.busy||used.has(code),'aria-label':(rankNames[rank]??rank)+' '+suitNames[s]+(used.has(code)?', уже используется':''),'aria-pressed':code===current,onClick:()=>a.tableChooseCard(code)},card(code));})))),
     e('p',{className:'muted'},'Занятые карты недоступны — одна карта может быть только в одном месте.'),
     current?btn('Убрать выбранную карту',()=>a.tableChooseCard(null),'button secondary'):null));
  };

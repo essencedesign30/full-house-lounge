@@ -27,7 +27,7 @@ export function verifyTelegramInitData(raw:string,botToken:string,now=Math.floor
  const photo=typeof profile.photo_url==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(profile.photo_url)?profile.photo_url:null;
  return {userId:'tg:'+user.id,authDate,nickname,photo};
 }
-export type AuthConfig={mode:'dev';demoManager?:boolean}|{mode:'telegram';botToken:string;sessionSecret:string;signatureTelegramId?:string};
+export type AuthConfig={mode:'dev';demoManager?:boolean}|{mode:'telegram';botToken:string;sessionSecret:string;signatureTelegramId?:string;developerTelegramIds?:string[]};
 export function createAuth(config:AuthConfig){
  if(config.mode==='telegram'&&(!config.botToken||Buffer.byteLength(config.sessionSecret)<32))throw new Error('Telegram mode requires bot token and session secret (32+ bytes).');
  const mode=config.mode==='dev'?'local-development':'telegram';
@@ -38,7 +38,12 @@ export function createAuth(config:AuthConfig){
    if(config.mode!=='telegram')throw new Error('AUTH_DISABLED');
    const {userId,nickname,photo}=verifyTelegramInitData(raw,config.botToken,now);
    const exp=now+1800, encoded=Buffer.from(JSON.stringify({sub:userId,exp,aud:'fhl'})).toString('base64url');
-   return {userId,player:{nickname,photo,...(userId==='tg:'+config.signatureTelegramId?{signatureFrame:true}:{}),key:signature(config.sessionSecret,'profile:'+userId).toString('hex').slice(0,32)},token:encoded+'.'+signature(config.sessionSecret,encoded).toString('hex'),expiresAt:exp};
+   const signatureFrame=userId==='tg:'+config.signatureTelegramId;
+   const developers=[...new Set(config.developerTelegramIds??[])];
+   const essenceId=config.signatureTelegramId||developers[0];
+   const saturnaliaId=developers.find(id=>id!==essenceId);
+   const developerFrameVariant=userId==='tg:'+essenceId?'essence':userId==='tg:'+saturnaliaId?'saturnalia':undefined;
+   return {userId,player:{nickname,photo,...(signatureFrame?{signatureFrame:true}:{}),...(developerFrameVariant?{developerFrame:true,developerFrameVariant}:{}),key:signature(config.sessionSecret,'profile:'+userId).toString('hex').slice(0,32)},token:encoded+'.'+signature(config.sessionSecret,encoded).toString('hex'),expiresAt:exp};
   },
   identify(authorization?:string,now=Math.floor(Date.now()/1000)){
    if(config.mode==='dev')return DEV_USER;
@@ -58,5 +63,5 @@ export function authFromEnv(){
  const mode=process.env.FHL_AUTH_MODE??'dev';
  if(mode==='dev'){if(process.env.NODE_ENV==='production')throw new Error('Production cannot use dev authentication');return createAuth({mode:'dev',demoManager:process.argv.includes('--demo-manager')});}
  if(mode!=='telegram')throw new Error('Unknown FHL_AUTH_MODE');
- return createAuth({mode:'telegram',botToken:process.env.TELEGRAM_BOT_TOKEN??'',sessionSecret:process.env.SESSION_SECRET??'',signatureTelegramId:process.env.FHL_ESSENCE_TELEGRAM_ID});
+ return createAuth({mode:'telegram',botToken:process.env.TELEGRAM_BOT_TOKEN??'',sessionSecret:process.env.SESSION_SECRET??'',signatureTelegramId:process.env.FHL_ESSENCE_TELEGRAM_ID,developerTelegramIds:(process.env.FHL_DEVELOPER_TELEGRAM_IDS??'').split(',').map(s=>s.trim()).filter(s=>/^[1-9]\d{0,15}$/.test(s))});
 }

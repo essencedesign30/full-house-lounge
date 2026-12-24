@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/server/start.ts",
     "build:demo": "node demo/build.mjs",
+    "preview:demo": "node demo/serve-local.mjs",
     "preview:local": "node src/server/preview.ts --demo-manager",
     "dev:api": "node src/server/fastify.ts",
     "dev:telegram": "node --env-file=.env.telegram.local src/server/fastify.ts",

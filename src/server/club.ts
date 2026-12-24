@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { changeBooking, ClubError, eventTime, templates, tournamentStats, validateEvent, type Event, type Registration } from '../core/club.ts';
+import {modes,modeCover,modeFor} from '../core/formats.ts';
 import { DEV_USER, type Store } from './store.ts';
 
 type Row = Record<string,unknown>;
@@ -23,7 +24,7 @@ const sampleAnnouncement={
 export function pilotSeed(now=Date.now()){
  const day=86400000,evening=Math.floor((now+4*3600000)/day)*day+15*3600000;
  const schedule=[Math.ceil((now+30*60000)/300000)*300000,evening+day,evening+3*day];
- return templates.map((rules,i)=>({sql:insertEvent,args:[randomUUID(),JSON.stringify(rules),iso(schedule[i]),rules.capacity]}));
+ return templates.slice(0,3).map((rules,i)=>({sql:insertEvent,args:[randomUUID(),JSON.stringify(rules),iso(schedule[i]),rules.capacity]}));
 }
 
 // Two finished fixtures for the same demo player and a table ready for closing.
@@ -66,6 +67,22 @@ async function playerStanding(q:Query,userId:string){
    FROM (SELECT 1 AS anchor) AS base LEFT JOIN standings ON player_id=?`,userId);
  return {rank:row.position_in_club==null?null:Number(row.position_in_club),players:Number(row.players),
   points:row.score==null?null:Number(row.score)/100};
+}
+async function monthlyChampion(q:Query,userId:string,now:number){
+ const current=new Date(now+4*3600000).toISOString().slice(0,7);
+ const where=userId.startsWith('tg:')?" AND r.player_id LIKE 'tg:%'":" AND r.player_id NOT LIKE 'tg:%'";
+ const rows=await q(`SELECT e.starts_at,r.player_id,s.points100 FROM pilot_registrations r
+ JOIN pilot_results s ON s.registration_id=r.id AND s.event_id=r.event_id
+ JOIN pilot_events e ON e.id=r.event_id
+ WHERE e.finished_at IS NOT NULL AND r.attended=1 AND r.status='confirmed' AND s.points100 IS NOT NULL${where}`);
+ const months=new Map<string,Map<string,number>>();
+ for(const row of rows){
+  const month=new Date(Date.parse(String(row.starts_at))+4*3600000).toISOString().slice(0,7);
+  if(month>=current)continue;
+  const scores=months.get(month)??new Map<string,number>();months.set(month,scores);
+  const player=String(row.player_id);scores.set(player,(scores.get(player)??0)+Number(row.points100));
+ }
+ return [...months.values()].some(scores=>scores.size>=2&&(scores.get(userId)??0)>0&&scores.get(userId)===Math.max(...scores.values()));
 }
 
 export async function clubApi(store:Store,userId:string,localManager:boolean,method:string,path:string,body:unknown,clock=Date.now){
@@ -121,7 +138,7 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     let rules:Event['rules']|undefined=source?.rules??templates.find(t=>t.id===b.templateId);
     if(!rules)throw new ClubError(400,'Выбери один из шаблонов.');
     if(b.coverId!==undefined){
-     if(rules.kind!=='Турнир'||typeof b.coverId!=='string'||!['classic','turbo','ghost-seat','mystery-bounty'].includes(b.coverId))
+     if(rules.kind!=='Турнир'||typeof b.coverId!=='string'||!['classic','turbo','ghost-seat','mystery-bounty',...modes.map(m=>modeCover(m.id))].includes(b.coverId))
       throw new ClubError(400,'Выбери обложку турнира из каталога.');
      rules={...rules,coverId:b.coverId};
     }
@@ -168,12 +185,12 @@ export async function clubApi(store:Store,userId:string,localManager:boolean,met
     const people=regs.filter(r=>r.event_id===event.id),mine=people.find(r=>r.player_id===userId);
     const tally=totals.find(r=>r.event_id===event.id);
     return {...event,...eventTime(event,now),
-     ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:sampleAnnouncement}:{}),
+     ...(!event.finishedAt&&event.rules.kind==='Турнир'?{announcement:modeFor(event.rules)?.freeroll?{...sampleAnnouncement,entryRub:0,bonuses:[]}:sampleAnnouncement}:{}),
      available:event.capacity-Number(tally?.reserved??0),attended:Number(tally?.present??0),mine:mine?person(mine):null,
      ...(admin?{players:people.filter(r=>r.status!=='cancelled').map(person)}:{})};
    });
    const auditLog=admin?await q('SELECT action,event_id,target_id,created_at FROM pilot_audit ORDER BY created_at DESC LIMIT 50'):[];
-   return {status:200,body:{sandbox:true,manage,events,standing:await playerStanding(q,userId),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
+   return {status:200,body:{sandbox:true,manage,events,standing:await playerStanding(q,userId),monthlyChampion:await monthlyChampion(q,userId,now),now:stamp,...(admin?{templates,audit:auditLog}:{})}};
   });
  }catch(e){
   if(e instanceof ClubError)return {status:e.status,body:{error:'CLUB',message:e.message}};

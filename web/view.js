@@ -1,4 +1,4 @@
-import {playerView,frameCatalog} from './player.js';
+import {playerView,frameCatalog,formatCollection} from './player.js';
 import { calculatorView } from './calculators.js';
 const num=n=>Number(n).toLocaleString('ru-RU');
 const pct=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,style:'percent'}).format(n);
@@ -48,18 +48,19 @@ export function view(h,state,a){
  const history=s=>s.history?e('div',{className:'history'},...s.history.map((line,i)=>e('span',{key:i},line))):null;
  const metrics=s=>s.math?e('div',{className:'stats'},stat('Банк до ставки',num(s.potBefore)),stat('Уравнять',num(s.math.callCost)),stat('Банк после ответа',num(s.math.finalPot))):null;
  const error=state.error?e('div',{className:'notice error',role:'alert'},state.error):null;
- const topPages=['home','practice-list','calculator','club','profile','frames'];
- const activePage=state.page==='frames'?'profile':state.page;
+ const topPages=['home','practice-list','calculator','club','profile','frames','formats'];
+ const activePage=['frames','formats'].includes(state.page)?'profile':state.page==='practice-list'?'home':state.page;
  const isTop=topPages.includes(state.page);
- const top=e('div',{className:'topbar'},state.page==='frames'?btn('← В профиль',()=>a.nav('profile'),{className:'back-button'}):!isTop&&!['loading','load-error'].includes(state.page)?btn('← Академия',a.home,{className:'back-button',disabled:state.busy}):e('span',{className:'brand-label'},'FULL HOUSE LOUNGE'),e('span',{className:'mode'},'УЧЕБНЫЙ РЕЖИМ'));
+ const top=e('div',{className:'topbar'},['frames','formats'].includes(state.page)?btn('← В профиль',()=>a.nav('profile'),{className:'back-button'}):!isTop&&!['loading','load-error'].includes(state.page)?btn('← Академия',a.home,{className:'back-button',disabled:state.busy}):e('span',{className:'brand-label'},'ФУЛ ХАУС ЛАУНДЖ'),e('span',{className:'mode'},'УЧЕБНЫЙ РЕЖИМ'));
  const navIcon=d=>e('svg',{className:'nav-glyph',viewBox:'0 0 24 24',width:22,height:22,fill:'none',stroke:'currentColor',strokeWidth:'1.55',strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},e('path',{d}));
  const nav=isTop?e('nav',{className:'bottom-nav','aria-label':'Основная навигация'},...[
   ['club','Главная','M3 10L12 2L21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z'],
   ['home','Академия','M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20'],
-  ['practice-list','Практика','M12 2C10 6 3 9 3 13A4.5 4.5 0 0 0 11 16L9 22H15L13 16A4.5 4.5 0 0 0 21 13C21 9 14 6 12 2Z'],
   ['calculator','Калькулятор','M6 2H18Q20 2 20 4V20Q20 22 18 22H6Q4 22 4 20V4Q4 2 6 2ZM8 7H16M8 12H8.1M12 12H12.1M16 12H16.1M8 17H8.1M12 17H12.1M16 17H16.1'],
   ['profile','Профиль','M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7ZM4 21V19Q4 14 12 14T20 19V21Z']
  ].map(([id,label,glyph])=>e('button',{key:id,type:'button',className:'nav-button '+(activePage===id?'active':''),'aria-current':activePage===id?'page':undefined,onClick:()=>a.nav(id),disabled:state.busy},navIcon(glyph),label))):null;
+ const academyTabs=()=>e('nav',{className:'academy-tabs','aria-label':'Разделы Академии'},
+  ...[['home','Уроки','M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20'],['practice-list','Практика','M12 2C10 6 3 9 3 13A4.5 4.5 0 0 0 11 16L9 22H15L13 16A4.5 4.5 0 0 0 21 13C21 9 14 6 12 2Z']].map(([id,label,glyph])=>e('button',{key:id,type:'button',className:'academy-tab'+(state.page===id?' active':''),'aria-current':state.page===id?'page':undefined,onClick:()=>a.nav(id),disabled:state.busy},navIcon(glyph),label)));
  const cardList=(direct=false)=>e('div',{className:'lesson-list'},...state.catalog.map((l,i)=>{
   const p=state.progress.lessons.find(x=>x.id===l.id),status=p?.completed?(p.lastGrade==='optimal'?'✓ Пройден':p.lastGrade==='disputable'?'Разобрать риски':'Повторить'):'Не начат';
   return e('button',{type:'button',key:l.id,className:'lesson-row',onClick:()=>direct?a.direct(l.id):a.start(l.id),disabled:state.busy},e('span',{className:'lesson-number'},String(i+1).padStart(2,'0')),e('span',{className:'lesson-row-main'},e('span',{className:'eyebrow'},(themes[l.skills[0]]??'Академия').toUpperCase()),e('strong',null,l.title),e('span',{className:'muted'},status)),e('span',{className:'lesson-arrow','aria-hidden':'true'},'→'));
@@ -69,32 +70,38 @@ export function view(h,state,a){
   const center=154,r=103,point=(i,scale)=>[center+Math.cos(i*Math.PI/3-Math.PI/2)*r*scale,center+Math.sin(i*Math.PI/3-Math.PI/2)*r*scale];
   const polygon=scale=>skills.map((_,i)=>point(i,scale).join(',')).join(' ');
   const confirmed=skills.every(s=>s.score!==null);
+  // Keep the first spoke visible even when both neighbouring axes are empty.
+  const vertices=skills.map((s,i)=>point(i,s.evidenceCount?Math.min(s.evidenceCount/s.required,1):0.12));
+  const hint='Золотой контур и точки показывают прогресс по заданиям. '+(confirmed?'Бордовая область — оценка навыков.':'Оценка каждого навыка появится после 3 разных ситуаций.');
   return e('div',{className:'radar-wrap'},
-   e('svg',{viewBox:'0 0 308 308',className:'radar','aria-label':'Роза навыков: кольца показывают количество уникальных самостоятельных задач',role:'img'},
+   e('svg',{viewBox:'0 0 308 308',className:'radar','aria-label':'Роза навыков. '+hint,role:'img'},
     ...[1/3,2/3,1].map((v,i)=>e('polygon',{key:'grid'+i,points:polygon(v),fill:'none',stroke:'#514a40',strokeWidth:'1'})),
     ...skills.map((s,i)=>{const [x,y]=point(i,1),[lx,ly]=point(i,1.16);return e('g',{key:s.id},e('line',{x1:center,y1:center,x2:x,y2:y,stroke:'#514a40',strokeWidth:'1'}),e('text',{x:lx,y:ly,fill:'#ebc679',fontSize:'13',fontWeight:'700',textAnchor:'middle',dominantBaseline:'middle'},String(i+1)));}),
-    confirmed?e('polygon',{points:skills.map((s,i)=>point(i,s.score/100).join(',')).join(' '),fill:'#79292d',stroke:'#ebc679',strokeWidth:'2'}):null,
-    ...skills.filter(s=>s.evidenceCount>0).map(s=>{const i=skills.indexOf(s),[x,y]=point(i,Math.min(s.evidenceCount/s.required,1));return e('circle',{key:s.id,cx:x,cy:y,r:5,fill:'#ebc679',stroke:'#171515',strokeWidth:'2'});}),
+    e('polygon',{className:'radar-progress',points:vertices.map(v=>v.join(',')).join(' '),fill:'#21966b',fillOpacity:0.36,stroke:'#ebc679',strokeWidth:2,strokeLinejoin:'round'}),
+    confirmed?e('polygon',{points:skills.map((s,i)=>point(i,s.score/100).join(',')).join(' '),fill:'#79292d',fillOpacity:0.72,stroke:'#ed8580',strokeWidth:1.5,strokeLinejoin:'round'}):null,
+    ...skills.map((s,i)=>{const [cx,cy]=vertices[i];return s.evidenceCount>0?e('circle',{key:'dot-'+s.id,cx,cy,r:5,fill:'#ebc679',stroke:'#171515',strokeWidth:'2'}):null;}),
     e('circle',{cx:center,cy:center,r:3,fill:'#ebc679'})),
-   e('p',{className:'muted'},'Точки — подтверждения уникальными заданиями. Оценка силы навыка появляется после 3 разных ситуаций.'));
+   e('p',{className:'muted'},hint));
  };
  let body;
  if(state.page==='loading')body=e('div',{className:'notice',role:'status'},'Загружаем расписание…');
  else if(state.page==='load-error')body=e('div',{className:'page'},heading('Не удалось подключиться','FULL HOUSE LOUNGE'),error,btn('Повторить',a.load));
- else if(state.page==='home'){
+ else if(state.page==='home'||state.page==='practice-list'){
   const p=state.progress,r=state.catalog.find(l=>l.id===p.recommendedLessonId);
-  body=e('div',{className:'page'},e('section',{className:'hero-copy'},eyebrow('FROM ROOKIE TO PLAYER'),e('h1',null,'Академия'),e('p',null,'Понимай игру. Принимай решения осознанно.')),
+  const selfPractice=state.page==='practice-list';
+  body=e('div',{className:'page academy-page'},e('section',{className:'hero-copy'},eyebrow('FROM ROOKIE TO PLAYER'),e('h1',null,'Академия'),e('p',null,'Понимай игру. Принимай решения осознанно.')),
+   academyTabs(),
    e('section',{className:'progress-card'},e('div',{className:'progress-row'},e('span',null,'Твой прогресс'),e('strong',null,p.completedCount+' / '+p.totalLessons)),e('progress',{className:'native-progress',value:p.completedCount,max:p.totalLessons,'aria-label':'Прогресс Академии'}),e('div',{className:'muted'},'Пройдено тем: '+p.completedCount+' · Попыток: '+p.attemptCount)),
-   beginner,error,
+   selfPractice?e('section',{className:'section-head'},eyebrow('САМОСТОЯТЕЛЬНЫЕ ЗАДАНИЯ'),e('p',{className:'muted'},'Выбери тему и сразу проверь себя. Повторение полезно, но не создаёт нового подтверждения навыка.')):beginner,error,
+   selfPractice?null:
    e('section',{className:'lesson-card'},e('div',{className:'lesson-top'},e('span',{className:'tag'},'СЛЕДУЮЩИЙ ШАГ'),e('span',{className:'muted'},r?'РЕКОМЕНДАЦИЯ':'ГОТОВО')),e('h2',null,r?.title??'Все темы пройдены'),e('p',null,r?'Короткое объяснение, открытый пример и новая задача.':'Закрепи материал в Практике.'),btn(p.completedCount===0?'Начать урок':r?'Продолжить обучение':'Повторить урок',()=>a.start(r?.id),{disabled:state.busy}),p.lastResult?btn('Последний разбор',a.last,{className:'button secondary',disabled:state.busy}):null),
-   eyebrow('КАРТА ОБУЧЕНИЯ'),cardList(),e('p',{className:'footnote'},'Тренировка на виртуальных фишках. Без денежных ставок.'));
- }else if(state.page==='practice-list'){
-  body=e('div',{className:'page'},heading('Практика','САМОСТОЯТЕЛЬНЫЕ ЗАДАНИЯ'),e('p',{className:'muted'},'Выбери тему и сразу проверь себя. Повторение полезно, но не создаёт нового подтверждения навыка.'),error,cardList(true));
+   selfPractice?null:eyebrow('КАРТА ОБУЧЕНИЯ'),cardList(selfPractice),e('p',{className:'footnote'},'Тренировка на виртуальных фишках. Без денежных ставок.'));
  }else if(state.page==='calculator')body=calculatorView(h,state,a);
  else if(state.page==='club'){
   body=state.club?.view?state.club.view(h,state,a):e('div',{className:'page'},heading('Главная','АСТРАХАНЬ'),error,state.busy?e('p',{role:'status'},'Загружаем расписание…'):btn('Обновить расписание',()=>a.nav('club')));
  }
  else if(state.page==='frames')body=frameCatalog(h,state,a);
+ else if(state.page==='formats')body=formatCollection(h,state);
  else if(state.page==='profile'){
   const p=state.progress;
   body=e('div',{className:'page profile-page'},playerView(h,state,a),e('h2',null,'Твои навыки'),e('div',{className:'stats two'},stat('Уроки',p.completedCount+' / '+p.totalLessons),stat('Попытки',p.attemptCount)),
@@ -123,7 +130,7 @@ export function view(h,state,a){
     isRiver?e('p',{className:'muted'},num(x.callCost)+' / '+num(x.finalPot)+' = '+pct(x.requiredEquity)+'. Фолд: 0 фишек относительно текущего решения.'):null,
     assessment?e('div',{className:'decision-assessment'},e('div',{className:'assessment-item'},e('strong',{className:'correct'},'Что может сработать'),e('p',null,assessment.upside)),e('div',{className:'assessment-item'},e('strong',{className:'caution'},'В чём риск'),e('p',null,assessment.risk)),e('div',{className:'assessment-item'},e('strong',null,'В спортивном покере'),e('p',null,assessment.context))):null,
     e('p',{className:'muted'},(isRiver?'Вскрытие: '+r.heroHand+' против '+r.opponentHand+'. ':'')+r.note),e('div',{className:'saved'},'✓ Попытка сохранена'),
-    glossary(l.lesson.id),btn('Следующий урок →',a.next,{disabled:state.busy}),btn('Вернуться в Академию',a.home,{className:'button secondary'}),btn('Повторить ситуацию',a.practice,{className:'button secondary'})));
+    glossary(l.lesson.id),state.lessonOrigin==='practice-list'?null:btn('Следующий урок →',a.next,{disabled:state.busy}),btn('Вернуться в Академию',a.home,{className:state.lessonOrigin==='practice-list'?'button':'button secondary'}),btn('Повторить ситуацию',a.practice,{className:'button secondary'})));
  }else body=e('div',null,'Неизвестное состояние');
  return e('main',{className:'app-shell '+(isTop?'with-nav':'')},top,body,nav);
 }

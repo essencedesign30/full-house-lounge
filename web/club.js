@@ -1,5 +1,6 @@
 import {tournamentCard,coverArt,coverFor,tournamentCovers} from './tournament.js';
-import {career,portrait} from './player.js';
+import {career,portrait,levelMeter,rewardCard,availableFrame} from './player.js';
+import {modeFor} from '../src/core/formats.ts';
 const zone='Europe/Astrakhan';
 const fmt=(value,options)=>new Intl.DateTimeFormat('ru-RU',{timeZone:zone,...options}).format(new Date(value));
 const time=value=>fmt(value,{hour:'2-digit',minute:'2-digit'});
@@ -150,7 +151,7 @@ export function clubView(h,state,a){
    title(({create:'Новое событие',edit:'Изменить событие',copy:'Копия события'})[draft.action],'УПРАВЛЕНИЕ'),
    div('info-panel',draft.action==='create'?el('div',{className:'calc-field'},el('label',{htmlFor:'event-template'},'Шаблон'),
     el('select',{id:'event-template',value:draft.rules.id,onChange:e=>{const rules=templates.find(r=>r.id===e.target.value);set({rules,capacity:String(rules.capacity)});}},
-     ...templates.map(r=>el('option',{key:r.id,value:r.id},r.name)))):el('h2',null,draft.rules.name),
+     ...templates.map(r=>el('option',{key:r.id,value:r.id},r.id==='classic'?modeFor(r).title:r.name)))):el('h2',null,draft.rules.name),
     draft.rules.kind==='Турнир'?el('fieldset',{className:'poster-field'},
      el('legend',null,'Обложка турнира'),
      div('poster-picker',...tournamentCovers.map(c=>el('button',{id:'cover-'+c.id,key:c.id,className:'poster-option',
@@ -170,12 +171,12 @@ export function clubView(h,state,a){
    card({rules,startsAt,capacity,available:capacity-(action==='edit'?event.players.length:0)}),
    btn('Сохранить в расписании',()=>a.loadClub(true,{screen:'event',id,fromArchive:false,notice:'Событие сохранено в тестовом расписании.'},{path:'event',body}),'button'));
  }
- function welcome(){
-  const {level,win}=career(state.progress,state.member);
+ function welcome(stats){
+  const {win}=stats;
   return div('welcome',
-   btn(portrait(h,state.player,win,true),()=>a.nav('profile'),'avatar-edit',{'aria-label':'Открыть профиль'}),
+   btn(portrait(h,state.player,win,true,availableFrame(state.player.frame,state.progress,state.member,state.player)?state.player.frame:'gold'),()=>a.nav('profile'),'avatar-edit',{'aria-label':'Открыть профиль'}),
    div('greeting',el('h1',null,'Привет, ',el('span',{className:'welcome-name'},state.player.nickname),'!'),
-    el('span',null,'Уровень '+level+' · Астрахань')),
+    levelMeter(h,stats)),
    manage?small('Управление',()=>a.loadClub(true,{screen:'list'})):null);
  }
  function tournament(t,nearest=false){
@@ -194,6 +195,7 @@ export function clubView(h,state,a){
    ()=>a.nav('practice-list'),'tournament-cover felt',{key:'practice'});
  }
  function list(){
+  const stats=managing?null:career(state.progress,state.member);
   const upcoming=events.filter(t=>!t.finishedAt&&(!t.started||t.open));
   const live=events.filter(t=>!t.finishedAt&&t.started&&!t.open&&(managing||t.mine&&t.mine.status!=='cancelled'));
   const past=events.filter(t=>t.finishedAt&&(managing||t.mine?.attended)).reverse();
@@ -201,8 +203,10 @@ export function clubView(h,state,a){
   const next=managing?null:upcoming.find(t=>!t.started&&t.rules.kind==='Турнир');
   const rest=upcoming.filter(t=>t!==next);
   return div('club-stack',managing?div('club-capacity',title('Управление','АСТРАХАНЬ · UTC+4'),
-   small('К игроку',()=>a.loadClub(false,{screen:'list'}))):welcome(),
+   small('К игроку',()=>a.loadClub(false,{screen:'list'}))):welcome(stats),
+   stats?rewardCard(h,stats,()=>a.nav('profile')):null,
    !managing?(next?tournament(next,true):practiceCover()):null,
+   !managing?btn('Форматы и достижения →',()=>a.nav('formats'),'button secondary'):null,
    managing?div('club-stack',btn('Создать событие',()=>editor('create'),'button'),
     div('club-pair',btn('Итоги турниров',()=>go('archive')),btn('Журнал действий',()=>go('log')))):null,
    div('club-capacity schedule-head',el('h2',null,'Расписание'),

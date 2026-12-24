@@ -80,3 +80,15 @@ test('The personal ASCII frame follows the verified Telegram ID even when names 
  assert.equal(other.signatureFrame,undefined);
  assert.equal(createAuth(options).login(signed(12345,now),now).player.signatureFrame,undefined);
 });
+
+test('Mercury is granted only to the configured developers, ASCII remains personal',()=>{
+ const now=1800000000;
+ const auth=createAuth({mode:'telegram',botToken:token,sessionSecret:secret,signatureTelegramId:'12345',developerTelegramIds:['54321']});
+ assert.equal(auth.login(signed(12345,now),now).player.developerFrame,true);
+ assert.equal(auth.login(signed(12345,now),now).player.developerFrameVariant,'essence');
+ const second=auth.login(signed(54321,now),now).player;
+ assert.equal(second.developerFrame,true);
+ assert.equal(second.developerFrameVariant,'saturnalia');
+ assert.equal(second.signatureFrame,undefined);
+ assert.equal(auth.login(signed(99999,now),now).player.developerFrame,undefined);
+});

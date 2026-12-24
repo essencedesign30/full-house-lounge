@@ -1,5 +1,6 @@
 import { createController } from './controller.js';
 import { view } from './view.js';
+import { createStartupSplash } from './startup.js';
 const svgTags=new Set(['svg','defs','clipPath','g','path','polygon','circle','rect','line','text']);
 function h(tag,props,...children){
  const svg=svgTags.has(tag),node=svg?document.createElementNS('http://www.w3.org/2000/svg',tag):document.createElement(tag);
@@ -18,10 +19,12 @@ function h(tag,props,...children){
  return node;
 }
 const root=document.getElementById('app');
+const startup=createStartupSplash();
 let page='';
 createController((state,actions)=>{
  const previousFocus=document.activeElement;const key=state.page==='club'?state.page+state.club.managing+state.club.screen:state.page;const samePage=page===key;
  root.replaceChildren(view(h,state,actions));
+ startup(state);
  if(!samePage){page=key;window.scrollTo(0,0);}
  else if(previousFocus?.id){const candidate=document.getElementById(previousFocus.id);candidate?.focus({preventScroll:true});try{if(previousFocus.selectionStart!==null)candidate?.setSelectionRange(previousFocus.selectionStart,previousFocus.selectionEnd);}catch{}}
  else if(previousFocus?.tagName==='BUTTON'){const candidate=[...root.querySelectorAll('button')].find(x=>x.textContent===previousFocus.textContent&&!x.disabled);candidate?.focus({preventScroll:true});}

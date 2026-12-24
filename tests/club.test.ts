@@ -6,11 +6,27 @@ import { createAuth } from '../src/server/auth.ts';
 import { api } from '../src/server/api.ts';
 import { type Store } from '../src/server/store.ts';
 import { tournamentStats } from '../src/core/club.ts';
+import { collectionOf } from '../src/core/formats.ts';
 import { mkdtemp,rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const pgURL=process.env.FHL_TEST_DATABASE_URL;
+test('Format awards require confirmed attendance and count each badge only once',()=>{
+ const make=(id:string,format:string,place=1)=>({id,startsAt:'2026-12-03T19:00:00Z',finishedAt:'2026-12-03T22:00:00Z',attended:9,rules:{id:format,kind:'Турнир'},mine:{status:'confirmed',attended:true,stats:{place,knockouts:2}}});
+ const a=make('a','freeroll_classic'),b=make('b','classic'),c=make('c','freeroll_ko');
+ const cancelled=make('d','ghost');cancelled.mine.status='cancelled';
+ const pending={...make('e','deep'),finishedAt:null};
+ const awards=collectionOf([a,a,b,c,cancelled,pending]);
+ assert.equal(awards.metrics.tournaments,3);
+ assert.equal(awards.metrics.unique_main_played,2);
+ assert.equal(awards.metrics.unique_main_wins,2);
+ assert.equal(awards.metrics.knockouts,2);
+ assert.equal(awards.items.filter(x=>x.id==='freeroll'&&x.earned).length,1);
+ assert.equal(awards.items.find(x=>x.id==='ghost')?.earned,false);
+ assert.equal(awards.items.find(x=>x.id==='deep')?.earned,false);
+ assert.equal(awards.xp,collectionOf([a,b,c]).xp);
+});
 async function setup(t:TestContext,pg:boolean){
  let db:Store;
  if(pg&&pgURL){

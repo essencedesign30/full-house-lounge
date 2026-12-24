@@ -1,3 +1,5 @@
+import {collectionOf,modes,modeCover} from '../src/core/formats.ts';
+import {achievementFrames,mercuryFrame,saturnaliaFrame,achievementArt,mercuryArt} from './achievement-frames.js';
 // Telegram supplies the identity after server verification. Custom photos and style
 // choices are device-local and scoped to the signed-in player.
 const frames=[
@@ -10,13 +12,18 @@ const frames=[
 const signatureFrame={id:'ascii',name:'essence ASCII'};
 // Only the local preview identity and an explicitly entitled Telegram session
 // see the signature. A matching nickname or saved preference grants nothing.
-const catalogFor=player=>player?.key==='demo'||player?.signatureFrame===true?[signatureFrame,...frames]:frames;
+const catalogFor=player=>[
+ ...(player?.key==='demo'||player?.signatureFrame===true?[signatureFrame]:[]),
+ ...(player?.key==='demo'?[mercuryFrame,saturnaliaFrame]:player?.developerFrameVariant==='essence'?[mercuryFrame]:player?.developerFrameVariant==='saturnalia'?[saturnaliaFrame]:[]),
+ ...frames,...achievementFrames
+];
 const key=player=>'fhl.appearance.v1.'+player.key;
 export function getPlayer(identity={nickname:'essence',key:'demo',photo:null}){
  let saved={};
  try{saved=JSON.parse(localStorage.getItem(key(identity)))??{};}catch{}
  const avatar=/^data:image\/jpeg;base64,/.test(saved.avatar)?saved.avatar:null;
- return {...identity,avatar,frame:catalogFor(identity).some(f=>f.id===saved.frame)?saved.frame:'gold'};
+ const selected=saved.frame==='mercury'&&identity.developerFrameVariant==='saturnalia'?'mercury-saturnalia':saved.frame;
+ return {...identity,avatar,frame:catalogFor(identity).some(f=>f.id===selected)?selected:'gold'};
 }
 export function saveAppearance(player,patch){
  const updated={...player,...patch};
@@ -46,19 +53,37 @@ export function career(progress,club){
  const completed=progress.completedCount;
  const games=club?.events.filter(t=>t.finishedAt&&t.rules.kind==='Турнир'&&t.mine?.attended)??[];
  const win=games.some(t=>t.mine.stats?.place===1);
- const level=1+Math.floor(completed/2);
- const max=completed===progress.totalLessons;
- const milestones=[
-  ['book','Первый шаг','Заверши первую тему Академии',completed>0],
-  ['spade','За столом','Сыграй в турнире до конца',games.length>0],
-  ['crown','Чемпион','Займи первое место в турнире',win],
-  ['star','Выпускник','Пройди все темы Академии',max]
- ];
- return {level,max,milestones,win};
+ const collection=collectionOf(club?.events,completed,club?.monthlyChampion===true);
+ const totalXP=completed*50+collection.xp,goal=100;
+ const level=Math.min(100,1+Math.floor(totalXP/goal));
+ const max=level===100;
+ const xp=max?goal:totalXP%goal;
+ const xpGoal=goal;
+ const reward=collection.items.filter(a=>a.earned).sort((a,b)=>b.xp-a.xp)[0];
+ return {level,max,win,xp,xpGoal,reward,collection,totalXP};
+}
+
+export function levelMeter(h,{level,xp,xpGoal,max}){
+ return h('div',{className:'xp-meter'},
+  h('div',{className:'xp-line'},h('strong',null,'Уровень '+level),
+   h('span',null,max?'Макс. уровень':xp+' / '+xpGoal+' XP')),
+  h('progress',{className:'native-progress',max:xpGoal,value:xp,'aria-label':'Опыт до следующего уровня'}));
+}
+
+function badgeArt(h,a){return h('span',{className:'collection-badge','data-badge':a.id,'aria-hidden':'true'})}
+
+export function rewardCard(h,{reward},open){
+ if(!reward)return null;
+ return h('button',{type:'button',className:'level-reward',onClick:open},
+  h('span',{className:'reward-seal'},badgeArt(h,reward)),
+  h('span',null,h('small',null,'Получено достижение · +'+reward.xp+' XP'),h('strong',null,reward.title)),
+  h('span',{'aria-hidden':'true'},'›'));
 }
 
 export function availableFrame(id,progress,member,player){
- return catalogFor(player).some(f=>f.id===id)&&(id!=='crown'||career(progress,member).win);
+ if(!catalogFor(player).some(f=>f.id===id))return false;
+ const frame=achievementFrames.find(f=>f.id===id),stats=career(progress,member);
+ return (id!=='crown'||stats.win)&&(!frame||(stats.collection.metrics[frame.metric]??0)>=frame.target);
 }
 
 // All motifs share the same 120-unit canvas and a clear circular portrait in the centre.
@@ -203,7 +228,7 @@ export function portrait(h,player,win,mini=false,frame=player.frame){
   h('span',{className:'portrait-face'},
    h('span',{className:'monogram'},(Array.from(player.nickname)[0]??'♠').toLocaleUpperCase('ru')),
    image?h('img',{key:image===player.avatar?'local':'telegram',referrerPolicy:'no-referrer',alt:'',src:image,onError:e=>{e.currentTarget.hidden=true;}}):null),
-  frameArt(h,choice,mini));
+  choice==='mercury'||choice==='mercury-saturnalia'?mercuryArt(h):choice==='crown'||achievementFrames.some(f=>f.id===choice)?achievementArt(h,choice):frameArt(h,choice,mini));
 }
 
 function symbol(h,icon){
@@ -218,60 +243,92 @@ export function frameCatalog(h,state,a){
  const choices=catalogFor(player);
  const current=availableFrame(player.frame,progress,member,player)?player.frame:'gold';
  const chosen=choices.find(f=>f.id===(framePreview||current))??choices.find(f=>f.id===current);
- const locked=chosen.id==='crown'&&!win;
+ const locked=!availableFrame(chosen.id,progress,member,player);
  const applied=chosen.id===current;
  const span=(className,...children)=>h('span',{className},...children);
- return h('section',{className:'page frame-catalog','aria-labelledby':'catalog-title'},
-  h('header',{className:'section-head'},
-   h('h1',{id:'catalog-title'},'Каталог рамок'),
-   h('p',{className:'muted'},'Примерь рамку на свой аватар.')),
-  h('div',{className:choices.includes(signatureFrame)?'frame-picker with-signature':'frame-picker',role:'group','aria-label':'Рамки аватара'},
-   ...choices.map(f=>{
-    const unavailable=f.id==='crown'&&!win;
+ const achievementIds=new Set(['crown',...achievementFrames.map(f=>f.id)]);
+ const developerIds=new Set(['ascii','mercury','mercury-saturnalia']);
+ const grid=(label,list)=>list.length?h('section',{className:'frame-group'},h('h2',null,label),
+  h('div',{className:'frame-picker',role:'group','aria-label':label},
+   ...list.map(f=>{
+    const unavailable=!availableFrame(f.id,progress,member,player);
     const wearing=f.id===current;
     return h('button',{key:f.id,id:'choose-'+f.id,className:'frame-choice style-'+f.id,type:'button',
       onClick:()=>a.previewFrame(f.id),'aria-pressed':String(f.id===chosen.id),
-      'aria-label':f.name+(wearing?', на аватаре':unavailable?', нужна победа в турнире':'')},
+      'aria-label':f.name+(wearing?', на аватаре':unavailable?', закрыта':'')},
      wearing||unavailable?span('frame-state '+(wearing?'equipped':'locked'),symbol(h,wearing?'check':'lock')):null,
      portrait(h,player,true,false,f.id),f.id==='ascii'?
       span('signature-copy',span('signature-kicker','Твоя рамка'),span('frame-name','essence'),span('signature-type','ASCII')):
       f.id==='matrix'?span('signature-copy',span('frame-name',f.name),span('signature-type','Gathering')):span('frame-name',f.name));
-   })),
+   }))):null;
+ return h('section',{className:'page frame-catalog','aria-labelledby':'catalog-title'},
+  h('header',{className:'section-head'},
+   h('h1',{id:'catalog-title'},'Каталог рамок'),
+   h('p',{className:'muted'},'Примерь рамку на свой аватар.')),
+  grid('Разработчики',choices.filter(f=>developerIds.has(f.id))),
+  grid('Классические рамки',choices.filter(f=>!developerIds.has(f.id)&&!achievementIds.has(f.id))),
+  grid('За достижения',choices.filter(f=>achievementIds.has(f.id))),
   h('div',{className:'catalog-result','aria-live':'polite'},
-   locked?h('p',{className:'frame-hint'},symbol(h,'lock'),'Рамка «Чемпион» откроется за первое место в турнире.'):
+   locked?h('p',{className:'frame-hint'},symbol(h,'lock'),chosen.id==='crown'?'Рамка «Чемпион» откроется за первое место в турнире.':chosen.hint):
    applied?h('p',{className:'frame-hint worn'},symbol(h,'check'),'На аватаре — '+chosen.name):
     h('button',{type:'button',className:'button equip-frame',onClick:a.applyFrame},'Надеть «'+chosen.name+'»'),
    state.photoMessage?h('p',{className:'muted frame-feedback',role:'status'},state.photoMessage):null));
 }
 
+const visibleAchievements=collection=>collection.items.filter(a=>!a.secret||a.earned);
+const achievementStatus=(a,collection)=>a.earned?'Получено':!collection.knockoutsKnown&&['knockouts','best_ko'].includes(a.metric)?'Нет данных':a.id==='phoenix'?'Архивный формат':Math.min(a.value,a.target)+' / '+a.target;
 
-function medal(h,mark){
- const paths={
-  book:'M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20',
-  spade:'M12 2C10 6 3 9 3 13A4.5 4.5 0 0 0 11 16L9 22H15L13 16A4.5 4.5 0 0 0 21 13C21 9 14 6 12 2Z',
-  crown:'M4 16L2 5L8 10L12 3L16 10L22 5L20 16ZM5 20H19',
-  star:'M12 2L15.1 8.6L22 9.5L17 14.5L18.3 21.5L12 18L5.7 21.5L7 14.5L2 9.5L8.9 8.6Z'
- };
- return h('svg',{viewBox:'0 0 24 24',width:22,height:22,fill:'none',stroke:'currentColor',strokeWidth:1.75,strokeLinejoin:'round',strokeLinecap:'round','aria-hidden':'true'},h('path',{d:paths[mark]}));
+function profileAchievements(h,collection){
+ const earned=collection.items.filter(a=>a.earned).length;
+ const items=visibleAchievements(collection).sort((a,b)=>Number(b.earned)-Number(a.earned)||b.value/b.target-a.value/a.target);
+ const card=a=>h('article',{key:a.id,className:'badge-tile'+(a.earned?' earned':''),'data-achievement':a.id},
+  h('div',{className:'badge-tile-art'},badgeArt(h,a),a.earned?h('span',{className:'badge-earned-mark','aria-label':'Получено'},symbol(h,'check')):null),
+  h('strong',{className:'badge-title'},a.title),h('small',{className:'badge-condition'},a.condition),
+  h('div',{className:'badge-progress'},h('span',null,achievementStatus(a,collection)),h('strong',null,'+'+a.xp+' XP')),
+  h('progress',{className:'native-progress',max:a.target,value:Math.min(a.value,a.target),'aria-label':'Прогресс: '+a.title}));
+ const grid=items=>h('div',{className:'badge-grid'},...items.map(card));
+ return h('section',{className:'profile-achievements','aria-labelledby':'achievements-title'},
+  h('div',{className:'club-capacity'},h('h2',{id:'achievements-title'},'Достижения'),h('span',{className:'achievement-count'},earned+' из '+collection.items.length)),
+  grid(items.slice(0,6)),
+  items.length>6?h('details',{className:'badge-more'},h('summary',null,'Все достижения',symbol(h,'next')),grid(items.slice(6))):null);
 }
+
+export function formatCollection(h,state){
+ const {collection}=career(state.progress,state.member);
+ const get=id=>collection.items.find(a=>a.id===id);
+ const badge=a=>badgeArt(h,a);
+ const status=a=>achievementStatus(a,collection);
+ const other=visibleAchievements(collection).filter(a=>!modes.some(m=>m.badges.includes(a.id)));
+ return h('section',{className:'page formats-page'},
+  h('header',{className:'section-head'},h('h1',null,'Форматы и достижения'),h('p',{className:'muted'},collection.items.filter(a=>a.earned).length+' из '+collection.items.length+' · '+collection.xp+' XP')),
+  h('div',{className:'format-grid'},...modes.map(m=>{
+   const a=get(m.freeroll?'freeroll':m.id);
+   return h('article',{key:m.id,className:'format-card'+(a.earned?' earned':'')},
+    h('div',{className:'format-cover','data-cover':modeCover(m.id),'aria-hidden':'true'}),
+    h('div',{className:'format-copy'},h('h2',null,m.title),
+      h('div',{className:'format-award'},badge(a),h('span',null,a.title),h('strong',null,'+'+a.xp+' XP')),
+      h('small',{className:'format-state'},m.status==='archive'&&!a.earned?'Архивный формат':status(a))));
+  })),
+  h('p',{className:'muted'},'Два фриролла дают один общий значок. Участие также засчитывается в соответствующий основной формат.'),
+  h('h2',null,'Достижения'),h('div',{className:'achievement-list'},...other.map(a=>h('article',{key:a.id,className:'achievement-row'+(a.earned?' earned':'')},
+   badge(a),h('div',null,h('strong',null,a.title),h('small',null,a.condition),h('small',{className:'achievement-state'},status(a))),h('strong',{className:'achievement-xp'},'+'+a.xp+' XP')))));
+}
+
 
 export function playerView(h,state,a){
  const {player,progress:p,member,appearanceOpen}=state;
- const {level,max,milestones,win}=career(p,member),standing=member?.standing;
- const frame=player.frame==='crown'&&!win?'gold':player.frame;
+ const stats=career(p,member),{win}=stats,standing=member?.standing;
+ const frame=availableFrame(player.frame,p,member,player)?player.frame:'gold';
  const el=(tag,cls,...children)=>h(tag,{className:cls},...children);
  const button=(label,fn,cls='club-link',props={})=>h('button',{type:'button',className:cls,onClick:fn,disabled:state.busy,...props},label);
- const earned=milestones.filter(m=>m[3]).length;
  const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
  const rank=standing?.rank!=null?'№ '+fmt(standing.rank)+' из '+fmt(standing.players):'Пока без места';
  return el('section','player-block',
   el('div','player-banner felt',
-   button(portrait(h,player,win),a.toggleAppearance,'avatar-edit',{'aria-label':'Настроить аватар','aria-expanded':String(appearanceOpen)}),
-   el('div','player-info',el('div','eyebrow','УРОВЕНЬ '+level),el('h1','player-name',player.nickname),
+   button(portrait(h,player,win,false,frame),a.toggleAppearance,'avatar-edit',{'aria-label':'Настроить аватар','aria-expanded':String(appearanceOpen)}),
+   el('div','player-info',el('h1','player-name',player.nickname),levelMeter(h,stats),
     button(appearanceOpen?'Закрыть настройки':'Изменить аватар',a.toggleAppearance,'photo-change',{'aria-expanded':String(appearanceOpen)})),
-   el('div','level-detail',
-    h('progress',{className:'native-progress',max:2,value:max?2:p.completedCount%2,'aria-label':'Прогресс уровня'}),
-    el('span','level-copy',max?'Все темы пройдены':p.completedCount%2?'Ещё 1 тема до уровня '+(level+1):'Ещё 2 темы до уровня '+(level+1)))),
+   el('div','level-detail',el('span','level-copy',stats.totalXP+' XP всего · '+stats.collection.xp+' XP за достижения'))),
   appearanceOpen?el('section','info-panel appearance',
    el('h2','', 'Фото профиля'),
    el('div','club-pair',button('Выбрать фото',()=>document.getElementById('photo-file').click(),'button'),
@@ -286,8 +343,7 @@ export function playerView(h,state,a){
     el('div','',el('span','eyebrow','ОЧКИ'),el('strong','',standing?.points==null?'—':fmt(standing.points)))):
    el('p','muted','Рейтинг недоступен. Обнови расписание на главной.'),
   member?el('p','muted rating-hint','Тестовый рейтинг клуба по сумме очков за завершённые турниры.'):null,
-  el('div','club-capacity',el('h2','','Награды'),el('span','',earned+' из '+milestones.length)),
-  el('div','medal-list',...milestones.map(([mark,name,hint,got])=>h('div',{key:mark,className:'medal'+(got?' earned':'')},
-   el('span','medal-icon',medal(h,mark)),el('strong','',name),el('span','medal-state',got?'Получено':hint)))),
+  profileAchievements(h,stats.collection),
+  button(h('span',{className:'catalog-link-content'},symbol(h,'frames'),el('strong','','Форматы турниров'),symbol(h,'next')),()=>a.nav('formats'),'catalog-link'),
   button('Мои турниры',()=>a.loadClub(false,{screen:'history',fromProfile:true}),'button secondary'));
 }

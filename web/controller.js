@@ -21,16 +21,16 @@ export function createController(paint) {
     mini.ready();
    }
    const [catalog,progress]=await Promise.all([request('catalog'),request('progress')]);update({catalog:catalog.lessons,progress});await loadClub(false,{screen:'list',fromProfile:false});
-   if(location.hash==='#frames'&&state.member)nav('frames');
+   if(['#frames','#formats'].includes(location.hash)&&state.member)nav(location.hash.slice(1));
   }catch(e){update({page:'load-error',error:state.mode==='telegram'?'Вход не подтверждён. Открой приложение заново из Telegram.':'Не удалось загрузить приложение. Проверь локальный сервер.'});}
  }
  function nav(page){
   if(state.busy)return;sequence++;pending=null;
-  if(page==='frames'){
-   if(location.hash!=='#frames')history.replaceState(history.state,'','#frames');
+  if(page==='frames'||page==='formats'){
+   if(location.hash!=='#'+page)history.replaceState(history.state,'','#'+page);
    return update({page,club:null,appearanceOpen:false,framePreview:null,photoMessage:'',error:''});
   }
-  if(location.hash==='#frames')history.replaceState(history.state,'',location.pathname+location.search);
+  if(['#frames','#formats'].includes(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   if(page==='club')return loadClub(false,{screen:'list',fromProfile:false});
   update({page,lesson:null,result:null,club:null,appearanceOpen:false,photoMessage:'',error:''});
  }
@@ -46,16 +46,16 @@ export function createController(paint) {
   try{
    const suffix=managing?'/manage':'';
    const [{clubView},data]=await Promise.all([import('./club.js'),request('club'+suffix+(command?'/'+command.path:''),command?{method:'POST',body:JSON.stringify(command.body)}:{})]);
-   update({busy:false,member:{standing:data.standing,events:data.events.filter(t=>t.mine).map(({mine,finishedAt,rules})=>({mine,finishedAt,rules}))},club:{...base,...patch,data,view:clubView,receivedAt:Date.now()}});
+   update({busy:false,member:{standing:data.standing,monthlyChampion:data.monthlyChampion,events:data.events.filter(t=>t.mine).map(({id,startsAt,attended,mine,finishedAt,rules})=>({id,startsAt,attended,mine,finishedAt,rules}))},club:{...base,...patch,data,view:clubView,receivedAt:Date.now()}});
   }catch(e){
    const expired=e.status===401||e.status===403;
    update({busy:false,club:expired?{screen:'list',managing:false}:base,error:e.club??(e.status===401?'Сессия истекла. Открой приложение заново.':'Нет ответа от клуба. Обнови расписание и проверь статус.')});
    requestAnimationFrame(()=>document.querySelector('[role=alert]')?.scrollIntoView({block:'center'}));
   }
  }
- async function open(id,page='demo',result=null){
+ async function open(id,page='demo',result=null,lessonOrigin='home'){
   if(state.busy||!id)return;const seq=++sequence;pending=null;update({busy:true,error:''});
-  try{const lesson=await request('lesson/'+encodeURIComponent(id));if(seq!==sequence)return;update({page,lesson,result,busy:false});}
+  try{const lesson=await request('lesson/'+encodeURIComponent(id));if(seq!==sequence)return;update({page,lesson,result,lessonOrigin,busy:false});}
   catch(e){if(seq===sequence)update({busy:false,error:e.status===401?'Сессия истекла. Открой приложение заново.':'Не удалось открыть урок. Попробуй снова.'});}
  }
  async function choose(action){
@@ -103,9 +103,9 @@ export function createController(paint) {
   previewFrame(id){if(state.page==='frames')update({framePreview:id,photoMessage:''});},
   applyFrame(){if(state.page==='frames'&&state.framePreview)appearance({frame:state.framePreview});},
   appearance,photo,toggleAppearance(){update({appearanceOpen:!state.appearanceOpen,photoMessage:''});},
-  load,nav,clubPage,loadClub,home:()=>nav('home'),
+  load,nav,clubPage,loadClub,home:()=>nav(state.lessonOrigin==='practice-list'?'practice-list':'home'),
   start(id){return open(id??state.progress.recommendedLessonId??state.catalog[0]?.id);},
-  direct(id){return open(id,'practice');},
+  direct(id){return open(id,'practice',null,'practice-list');},
   practice(){pending=null;update({page:'practice',error:'',result:null});},
   last(){const r=state.progress?.lastResult;if(r){const id=r.lessonId??state.catalog.find(l=>l.scenarioId===r.scenarioId)?.id;return open(id,'result',r);}},
   next(){const id=state.progress?.recommendedLessonId;if(id)return open(id);nav('home');},
